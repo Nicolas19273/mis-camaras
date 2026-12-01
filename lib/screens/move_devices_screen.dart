@@ -32,7 +32,7 @@ class _MoveDevicesScreenState extends State<MoveDevicesScreen> {
     try {
       var targetId = _target!;
       if (targetId == _newClient) {
-        final p = await createProfile(context, store);
+        final p = await createProfile(context, store, enter: false);
         if (p == null) return;
         targetId = p.id;
       }

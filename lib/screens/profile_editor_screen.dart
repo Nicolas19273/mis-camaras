@@ -8,9 +8,12 @@ import 'pin_screen.dart';
 
 /// Crear o editar la ficha de un cliente.
 class ProfileEditorScreen extends StatefulWidget {
-  const ProfileEditorScreen({super.key, required this.store, this.profile});
+  const ProfileEditorScreen({super.key, required this.store, this.profile, this.enterAfter = true});
 
   final AppStore store;
+
+  /// Cliente nuevo: el botón dice "Crear y entrar" (true) o "Crear cliente".
+  final bool enterAfter;
 
   /// null = cliente nuevo.
   final ClientProfile? profile;
@@ -224,7 +227,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               onPressed: _save,
               icon: Icon(_isNew ? Icons.arrow_forward : Icons.check),
               label: Text(
-                _isNew ? 'Crear y entrar' : 'Guardar',
+                _isNew ? (widget.enterAfter ? 'Crear y entrar' : 'Crear cliente') : 'Guardar',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -247,9 +250,9 @@ Future<bool> unlockProfile(BuildContext context, ClientProfile p, {String? reaso
 }
 
 /// Crea un cliente nuevo. Devuelve el creado (ya guardado) o null.
-Future<ClientProfile?> createProfile(BuildContext context, AppStore store) async {
+Future<ClientProfile?> createProfile(BuildContext context, AppStore store, {bool enter = true}) async {
   final p = await Navigator.of(context).push<ClientProfile>(
-    MaterialPageRoute(builder: (_) => ProfileEditorScreen(store: store)),
+    MaterialPageRoute(builder: (_) => ProfileEditorScreen(store: store, enterAfter: enter)),
   );
   if (p == null) return null;
   await store.saveProfile(p);
@@ -387,4 +390,69 @@ Future<void> splitProfileFlow(BuildContext context, AppStore store, ClientProfil
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text('Listo: ${plural(n, 'cliente nuevo', 'clientes nuevos')} en la lista de clientes')),
   );
+}
+
+/// Elegir a qué cliente mandar algo (o crear uno nuevo). Devuelve su id.
+Future<String?> pickTargetProfile(BuildContext context, AppStore store, {String? excludeId, required String title}) async {
+  const newClient = '__nuevo__';
+  final others = store.profiles.where((p) => p.id != excludeId).toList();
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.75),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+            for (final p in others)
+              ListTile(
+                leading: ClientAvatar(profile: p, size: 40),
+                title: Row(
+                  children: [
+                    Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+                    if (p.hasPin) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.lock, size: 14, color: AppColors.textMuted),
+                    ],
+                  ],
+                ),
+                subtitle: Text(
+                  store.devicesOf(p.id).isEmpty
+                      ? 'Sin equipos'
+                      : '${plural(store.devicesOf(p.id).length, 'equipo', 'equipos')} · '
+                          '${plural(store.cameraCountOf(p.id), 'cámara', 'cámaras')}',
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                onTap: () => Navigator.of(ctx).pop(p.id),
+              ),
+            ListTile(
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceHigh,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.add),
+              ),
+              title: const Text('Nuevo cliente…', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () => Navigator.of(ctx).pop(newClient),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice != newClient) return choice;
+  if (!context.mounted) return null;
+  final p = await createProfile(context, store, enter: false);
+  return p?.id;
 }
