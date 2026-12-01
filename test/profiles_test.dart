@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mis_camaras/models/camera_group.dart';
 import 'package:mis_camaras/models/device.dart';
+import 'package:mis_camaras/models/network.dart';
 import 'package:mis_camaras/models/profile.dart';
 import 'package:mis_camaras/services/app_store.dart';
 
@@ -123,6 +124,51 @@ void main() {
       // Y de vuelta al principio (2 → 0).
       reorderSubset(list, visible, 2, 0);
       expect(list, ['a1', 'b1', 'a2', 'b2', 'a3']);
+    });
+  });
+
+  group('Separar por red', () {
+    const casa = KnownNetwork(id: 'a', name: 'Casa', subnet: '192.168.1', ssid: 'MiCasa');
+    const papa = KnownNetwork(id: 'b', name: 'Casa papá', subnet: '192.168.1', ssid: 'Papa5G');
+    const local = KnownNetwork(id: 'c', name: 'Local', subnet: '192.168.0');
+
+    test('Dos casas con la misma IP no se mezclan si son WiFi distintos', () {
+      const devices = [
+        Device(id: '1', name: 'NVR casa', brand: Brand.dahua, host: '192.168.1.108', network: 'a'),
+        Device(id: '2', name: 'Patio', brand: Brand.hikvision, host: '192.168.1.64', network: 'a'),
+        Device(id: '3', name: 'NVR papá', brand: Brand.dahua, host: '192.168.1.108', network: 'b'),
+      ];
+      final b = bucketsByNetwork(devices, const [casa, papa]);
+      expect(b.map((x) => x.label), ['Casa', 'Casa papá']);
+      expect(b.first.devices.map((d) => d.id), ['1', '2']);
+    });
+
+    test('Sin red asignada usa la IP, y lo remoto va aparte', () {
+      const devices = [
+        Device(id: '1', name: 'Cam 1', brand: Brand.axis, host: '10.0.0.20'),
+        Device(id: '2', name: 'DVR', brand: Brand.dahua, host: '192.168.0.50'),
+        Device(id: '3', name: 'Remoto', brand: Brand.hikvision, host: 'micasa.ddns.net', network: Device.anyNetwork),
+        Device(id: '4', name: 'Cam 2', brand: Brand.axis, host: '10.0.0.21'),
+      ];
+      final b = bucketsByNetwork(devices, const [local]);
+      expect(b.map((x) => x.label), ['Red 10.0.0.x', 'Local', 'Acceso remoto']);
+      expect(b.first.devices.length, 2);
+      expect(b.last.key, 'remote');
+    });
+
+    test('Los grupos quedan con las cámaras de cada cliente', () {
+      const g = CameraGroup(id: 'g1', name: 'Exterior', members: ['1#1', '2#1', '3#4'], profileId: 'p1');
+      const empty = CameraGroup(id: 'g2', name: 'Vacío', profileId: 'p1');
+      var n = 0;
+      final out = splitGroups(const [g, empty], {'1': 'p1', '2': 'p1', '3': 'p2'}, () => 'nuevo${n++}');
+      expect(out, hasLength(3));
+      expect(out[0].id, 'g1');
+      expect(out[0].profileId, 'p1');
+      expect(out[0].members, ['1#1', '2#1']);
+      expect(out[1].id, 'nuevo0');
+      expect(out[1].profileId, 'p2');
+      expect(out[1].members, ['3#4']);
+      expect(out[2].id, 'g2');
     });
   });
 }

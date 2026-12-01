@@ -26,6 +26,7 @@ class AppStore extends ChangeNotifier {
   static const _groupByBrandKey = 'group_by_brand';
   static const _groupsKey = 'camera_groups_v1';
   static const _profilesKey = 'profiles_v1';
+  static const _autoSplitKey = 'auto_split_by_network_v1';
   static const _networksKey = 'networks_v1';
   static const _separateKey = 'separate_networks';
 
@@ -460,6 +461,13 @@ class AppStore extends ChangeNotifier {
       await _persistDevices();
       await _persistGroups();
     }
+    // Una sola vez: lo que quedó junto en "Mis cámaras" se separa por red.
+    if (prefs.getBool(_autoSplitKey) != true) {
+      await prefs.setBool(_autoSplitKey, true);
+      for (final p in [..._profiles]) {
+        if (p.name == 'Mis cámaras') await splitProfileByNetwork(p.id, renameFirst: true);
+      }
+    }
     notifyListeners();
   }
 
@@ -570,6 +578,93 @@ class AppStore extends ChangeNotifier {
     await _persistDevices();
     await _persistGroups();
     await _persistProfiles();
+  }
+
+  /// Equipos de un cliente separados por la red donde están.
+  List<NetworkBucket> networkBucketsOf(String profileId) => bucketsByNetwork(devicesOf(profileId), _networks);
+
+  String _uniqueProfileName(String base) {
+    final names = {for (final p in _profiles) p.name.trim().toLowerCase()};
+    if (!names.contains(base.toLowerCase())) return base;
+    for (var i = 2;; i++) {
+      final n = '$base $i';
+      if (!names.contains(n.toLowerCase())) return n;
+    }
+  }
+
+  /// Separa un cliente en uno por cada red (WiFi / IP). La red con más equipos
+  /// se queda en el cliente original; las demás pasan a clientes nuevos con el
+  /// nombre de su red. Devuelve cuántos clientes nuevos se crearon.
+  Future<int> splitProfileByNetwork(String profileId, {bool renameFirst = false}) async {
+    final source = profileById(profileId);
+    if (source == null) return 0;
+    final buckets = networkBucketsOf(profileId);
+    if (buckets.length < 2) return 0;
+
+    final targetOf = <String, String>{};
+    var created = 0;
+    for (var i = 0; i < buckets.length; i++) {
+      final b = buckets[i];
+      String target;
+      if (i == 0) {
+        target = profileId;
+        if (renameFirst) {
+          final pi = _profiles.indexWhere((p) => p.id == profileId);
+          _profiles[pi] = _profiles[pi].copyWith(name: _uniqueProfileName(b.label));
+        }
+      } else {
+        target = 'p${DateTime.now().microsecondsSinceEpoch}_$i';
+        _profiles.add(ClientProfile(
+          id: target,
+          name: _uniqueProfileName(b.label),
+          notes: 'Separado de "${source.name}" por red.',
+          colorIndex: (_profiles.length) % 8,
+          createdAt: DateTime.now(),
+        ));
+        created++;
+      }
+      for (final d in b.devices) {
+        targetOf[d.id] = target;
+      }
+    }
+    for (var i = 0; i < _devices.length; i++) {
+      final t = targetOf[_devices[i].id];
+      if (t != null) _devices[i] = _devices[i].copyWith(profileId: t);
+    }
+    var seq = 0;
+    final mine = _groups.where((g) => g.profileId == profileId).toList();
+    final others = _groups.where((g) => g.profileId != profileId).toList();
+    _groups
+      ..clear()
+      ..addAll(others)
+      ..addAll(splitGroups(mine, targetOf, () => '${newId()}g${seq++}'));
+    notifyListeners();
+    await _persistProfiles();
+    await _persistDevices();
+    await _persistGroups();
+    return created;
+  }
+
+  /// Pasa equipos a otro cliente (y los saca de los grupos del cliente actual).
+  Future<void> moveDevicesToProfile(Set<String> deviceIds, String targetId) async {
+    if (profileById(targetId) == null || deviceIds.isEmpty) return;
+    final from = <String>{};
+    for (var i = 0; i < _devices.length; i++) {
+      if (!deviceIds.contains(_devices[i].id)) continue;
+      if (_devices[i].profileId != null) from.add(_devices[i].profileId!);
+      _devices[i] = _devices[i].copyWith(profileId: targetId);
+    }
+    for (var i = 0; i < _groups.length; i++) {
+      if (!from.contains(_groups[i].profileId) || _groups[i].profileId == targetId) continue;
+      var g = _groups[i];
+      for (final id in deviceIds) {
+        g = g.withoutDevice(id);
+      }
+      _groups[i] = g;
+    }
+    notifyListeners();
+    await _persistDevices();
+    await _persistGroups();
   }
 
   Future<void> _persistProfiles() async {
@@ -794,4 +889,89 @@ void reorderSubset<T>(List<T> list, bool Function(T) visible, int oldIndex, int 
   for (var k = 0; k < positions.length; k++) {
     list[positions[k]] = items[k];
   }
+}
+
+/// Equipos que están en una misma red.
+class NetworkBucket {
+  NetworkBucket(this.key, this.label);
+
+  /// 'n:idDeRed', 's:192.168.1' o 'remote'.
+  final String key;
+  final String label;
+  final devices = <Device>[];
+}
+
+/// "192.168.1" para "192.168.1.64"; null si no es una IP.
+String? subnetOfHost(String host) {
+  final m = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$').firstMatch(host.trim());
+  return m == null ? null : '${m[1]}.${m[2]}.${m[3]}';
+}
+
+/// Agrupa los equipos por red: primero la red WiFi a la que se asignaron
+/// (así dos casas con 192.168.1.x no se mezclan), si no los tres primeros
+/// números de la IP, y los de acceso remoto aparte. La red con más equipos
+/// va primero.
+List<NetworkBucket> bucketsByNetwork(List<Device> devices, List<KnownNetwork> networks) {
+  final byKey = <String, NetworkBucket>{};
+  for (final d in devices) {
+    final net = networks.where((n) => n.id == d.network).firstOrNull;
+    final sub = d.isLocalHost ? subnetOfHost(d.host) : null;
+    String key;
+    String label;
+    if (net != null) {
+      key = 'n:${net.id}';
+      label = net.name;
+    } else if (sub != null) {
+      final same = networks.where((n) => n.subnet == sub).toList();
+      if (same.length == 1) {
+        key = 'n:${same.first.id}';
+        label = same.first.name;
+      } else {
+        key = 's:$sub';
+        label = 'Red $sub.x';
+      }
+    } else {
+      key = 'remote';
+      label = 'Acceso remoto';
+    }
+    byKey.putIfAbsent(key, () => NetworkBucket(key, label)).devices.add(d);
+  }
+  final list = byKey.values.toList();
+  final order = {for (var i = 0; i < list.length; i++) list[i].key: i};
+  list.sort((a, b) {
+    final c = b.devices.length.compareTo(a.devices.length);
+    return c != 0 ? c : order[a.key]!.compareTo(order[b.key]!);
+  });
+  return list;
+}
+
+/// Reparte los grupos según a qué cliente quedó cada equipo: un grupo con
+/// cámaras en dos clientes queda como un grupo en cada uno.
+List<CameraGroup> splitGroups(List<CameraGroup> groups, Map<String, String> targetOf, String Function() newId) {
+  final out = <CameraGroup>[];
+  for (final g in groups) {
+    final byTarget = <String, List<String>>{};
+    for (final m in g.members) {
+      final cut = m.lastIndexOf('#');
+      final deviceId = cut < 0 ? m : m.substring(0, cut);
+      final t = targetOf[deviceId] ?? g.profileId ?? '';
+      byTarget.putIfAbsent(t, () => []).add(m);
+    }
+    if (byTarget.isEmpty) {
+      out.add(g);
+      continue;
+    }
+    var first = true;
+    byTarget.forEach((target, members) {
+      out.add(CameraGroup(
+        id: first ? g.id : newId(),
+        name: g.name,
+        colorIndex: g.colorIndex,
+        members: members,
+        profileId: target.isEmpty ? g.profileId : target,
+      ));
+      first = false;
+    });
+  }
+  return out;
 }
