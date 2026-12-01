@@ -171,7 +171,7 @@ Si algún día quieres compilarla tú mismo, con Flutter instalado:
 flutter create --org cl.miscamaras --project-name mis_camaras --platforms android,ios app
 rm -rf app/lib app/test && cp -r lib test app/
 cd app
-flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal
+flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal path_provider
 flutter run
 ```
 

@@ -7,6 +7,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../services/camera_status.dart';
+import '../services/frame_cache.dart';
+import '../services/stream_pool.dart';
 import '../theme.dart';
 
 /// Reproductor de video en vivo por RTSP.
@@ -17,6 +19,9 @@ import '../theme.dart';
 ///   al grabador por un momento).
 /// - Si la contraseña está mal (401), NO reintenta, para no bloquear la cuenta.
 /// - Se detiene cuando la app pasa a segundo plano y vuelve al regresar.
+/// - Carga rápida: si la cámara se acaba de ver queda "tibia" ([StreamPool])
+///   y aparece al instante; si no, muestra su última imagen ([FrameCache])
+///   mientras conecta.
 class LiveVideo extends StatefulWidget {
   const LiveVideo({
     super.key,
@@ -26,6 +31,8 @@ class LiveVideo extends StatefulWidget {
     this.compact = true,
     this.onStatus,
     this.fallbackUrl,
+    this.previewUrl,
+    this.cacheKey,
   });
 
   final String url;
@@ -33,6 +40,13 @@ class LiveVideo extends StatefulWidget {
   /// Otra dirección para la misma cámara si [url] no funciona
   /// (por ejemplo, el flujo principal si falla el secundario).
   final String? fallbackUrl;
+
+  /// Misma cámara en otra calidad: si está tibia (se acaba de ver en el
+  /// mosaico), se muestra al instante mientras conecta [url].
+  final String? previewUrl;
+
+  /// Clave para guardar la última imagen (por cámara, no por calidad).
+  final String? cacheKey;
   final BoxFit fit;
   final bool muted;
 
@@ -47,10 +61,19 @@ class LiveVideo extends StatefulWidget {
 }
 
 class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
-  late final Player _player;
-  late final VideoController _controller;
+  late PooledStream _stream;
+
+  /// La imagen anterior que sigue a la vista mientras conecta la nueva
+  /// (por ejemplo, SD mientras carga HD).
+  PooledStream? _preview;
+  Timer? _previewTimer;
+
+  Player get _player => _stream.player;
+  VideoController get _controller => _stream.controller;
+
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Timer? _retryTimer;
+  Timer? _frameTimer;
 
   bool _hasVideo = false;
   bool _everPlayed = false;
@@ -58,6 +81,9 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   bool _disposed = false;
   String? _error;
   LiveStatus? _lastStatus;
+
+  /// Última imagen guardada de esta cámara (se ve mientras conecta).
+  Uint8List? _frame;
 
   /// Dirección en uso (la normal o la alternativa).
   late String _url = widget.url;
@@ -67,13 +93,56 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   static const _retryDelays = [Duration(seconds: 4), Duration(seconds: 10), Duration(seconds: 25)];
   static final _random = Random();
 
+  String get _cacheKey => widget.cacheKey ?? FrameCache.keyForUrl(widget.url);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _player = Player();
-    _controller = VideoController(_player);
+    _stream = StreamPool.instance.acquire(widget.url);
+    _attach();
+    _loadFrame();
 
+    if (_stream.hasVideo) {
+      // Estaba tibia: se ve al instante, sin conectar de nuevo.
+      _hasVideo = true;
+      _everPlayed = true;
+      _player.setVolume(widget.muted ? 0 : 100);
+      _emitStatus();
+      _scheduleFrames();
+      return;
+    }
+
+    // Mientras conecta, la misma cámara en otra calidad si está tibia.
+    final preview = widget.previewUrl;
+    if (preview != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_disposed || _hasVideo || _preview != null) return;
+        if (!StreamPool.instance.hasWarm(preview)) return;
+        final p = StreamPool.instance.acquire(preview);
+        p.player.setVolume(0);
+        setState(() => _preview = p);
+      });
+    }
+
+    // Pequeña espera al azar: así no se conectan todas las cámaras en el
+    // mismo instante (los grabadores rechazan conexiones si llegan juntas).
+    _retryTimer = Timer(Duration(milliseconds: _random.nextInt(900)), () {
+      if (!_disposed && !_suspended) _open();
+    });
+  }
+
+  void _loadFrame() {
+    final key = _cacheKey;
+    _frame = FrameCache.instance.peek(key);
+    if (_frame != null) return;
+    FrameCache.instance.get(key).then((bytes) {
+      if (bytes != null && mounted && !_hasVideo) setState(() => _frame = bytes);
+    });
+  }
+
+  /// Escucha el reproductor actual.
+  void _attach() {
     // Cuando llega el primer cuadro, el video tiene ancho > 0.
     _subscriptions.add(_player.stream.width.listen((width) {
       if (!mounted) return;
@@ -85,6 +154,10 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
           _error = null;
         }
       });
+      if (hasVideo) {
+        _releasePreviewSoon();
+        _scheduleFrames();
+      }
       _emitStatus();
     }));
 
@@ -113,11 +186,40 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
         _onFirstFailure(_error ?? '');
       }
     }));
+  }
 
-    // Pequeña espera al azar: así no se conectan todas las cámaras en el
-    // mismo instante (los grabadores rechazan conexiones si llegan juntas).
-    _retryTimer = Timer(Duration(milliseconds: _random.nextInt(900)), () {
-      if (!_disposed && !_suspended) _open();
+  void _detach() {
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    _subscriptions.clear();
+  }
+
+  /// Guarda una imagen al rato de empezar a verse y luego cada minuto.
+  void _scheduleFrames() {
+    _frameTimer?.cancel();
+    _frameTimer = Timer(const Duration(milliseconds: 1500), () async {
+      await _saveFrame();
+      _frameTimer?.cancel();
+      _frameTimer = Timer.periodic(const Duration(seconds: 60), (_) => _saveFrame());
+    });
+  }
+
+  Future<void> _saveFrame() async {
+    if (_disposed || !_hasVideo || _suspended) return;
+    final bytes = await snapshot();
+    if (bytes != null && bytes.isNotEmpty) await FrameCache.instance.save(_cacheKey, bytes);
+  }
+
+  void _releasePreviewSoon() {
+    if (_preview == null) return;
+    _previewTimer?.cancel();
+    // Un momento más, para que la imagen nueva ya esté dibujada.
+    _previewTimer = Timer(const Duration(milliseconds: 400), () {
+      final p = _preview;
+      if (p == null || _disposed) return;
+      setState(() => _preview = null);
+      StreamPool.instance.release(p, keep: true);
     });
   }
 
@@ -148,12 +250,41 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   void didUpdateWidget(LiveVideo oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) {
-      _everPlayed = false;
-      _failures = 0;
-      _url = widget.url;
-      _open();
+      _switchTo(widget.url);
     } else if (oldWidget.muted != widget.muted) {
       _player.setVolume(widget.muted ? 0 : 100);
+    }
+  }
+
+  /// Cambia de dirección (por ejemplo SD ↔ HD) sin pasar por negro: la imagen
+  /// actual sigue a la vista hasta que llega la nueva.
+  void _switchTo(String url) {
+    _retryTimer?.cancel();
+    _detach();
+    final old = _stream;
+    if (_hasVideo) {
+      final prev = _preview;
+      if (prev != null) StreamPool.instance.release(prev, keep: true);
+      _previewTimer?.cancel();
+      old.player.setVolume(0);
+      _preview = old;
+    } else {
+      StreamPool.instance.release(old, keep: false);
+    }
+    _stream = StreamPool.instance.acquire(url);
+    _attach();
+    _url = url;
+    _failures = 0;
+    _error = null;
+    _hasVideo = _stream.hasVideo;
+    _everPlayed = _hasVideo;
+    if (_hasVideo) {
+      _player.setVolume(widget.muted ? 0 : 100);
+      _releasePreviewSoon();
+      _scheduleFrames();
+      _emitStatus();
+    } else {
+      _open();
     }
   }
 
@@ -163,6 +294,12 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
       if (_suspended) return;
       _suspended = true;
       _retryTimer?.cancel();
+      _frameTimer?.cancel();
+      final p = _preview;
+      if (p != null) {
+        _preview = null;
+        StreamPool.instance.release(p, keep: false);
+      }
       _player.stop();
     } else if (state == AppLifecycleState.resumed && _suspended) {
       _suspended = false;
@@ -200,11 +337,12 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     }
     _emitStatus();
 
-    await _configureForRtsp(_player);
-    if (_disposed) return;
-    await _player.setVolume(widget.muted ? 0 : 100);
-    if (_disposed) return;
-    await _player.open(Media(_url));
+    final player = _player;
+    await _configureForRtsp(player);
+    if (_disposed || player != _player) return;
+    await player.setVolume(widget.muted ? 0 : 100);
+    if (_disposed || player != _player) return;
+    await player.open(Media(_url));
   }
 
   /// Foto del cuadro actual (JPEG), o null si todavía no hay video.
@@ -229,15 +367,23 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _retryTimer?.cancel();
-    for (final s in _subscriptions) {
-      s.cancel();
-    }
-    _player.dispose();
+    _frameTimer?.cancel();
+    _previewTimer?.cancel();
+    _detach();
+    final p = _preview;
+    if (p != null) StreamPool.instance.release(p, keep: true);
+    // Si se estaba viendo bien, queda tibia un rato por si se vuelve a ella.
+    StreamPool.instance.release(_stream, keep: _hasVideo && !_suspended);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final preview = _preview;
+    final frame = _frame;
+    final showFrame = !_hasVideo && preview == null && frame != null;
+    final covered = showFrame || (!_hasVideo && preview != null);
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -247,23 +393,71 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
           fit: widget.fit,
           controls: NoVideoControls,
         ),
-        if (!_hasVideo)
-          Center(
-            child: _error == null
-                ? SizedBox(
-                    width: widget.compact ? 18 : 26,
-                    height: widget.compact ? 18 : 26,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white54,
-                    ),
-                  )
-                : _ErrorView(
-                    compact: widget.compact,
-                    detail: _error!,
-                    onRetry: _open,
-                  ),
+        // La otra calidad de la misma cámara, en vivo, mientras carga esta.
+        if (preview != null && !preview.disposed)
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _hasVideo ? 0 : 1,
+              duration: const Duration(milliseconds: 250),
+              child: Video(controller: preview.controller, fit: widget.fit, controls: NoVideoControls),
+            ),
           ),
+        // La última imagen vista, mientras conecta.
+        if (frame != null)
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: showFrame ? (_error == null ? 1 : 0.3) : 0,
+              duration: const Duration(milliseconds: 300),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final dpr = MediaQuery.devicePixelRatioOf(context);
+                  final w = box.maxWidth.isFinite ? (box.maxWidth * dpr).round().clamp(64, 2560) : null;
+                  return Image.memory(
+                    frame,
+                    fit: widget.fit,
+                    gaplessPlayback: true,
+                    cacheWidth: w,
+                    errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+                  );
+                },
+              ),
+            ),
+          ),
+        if (!_hasVideo)
+          if (_error != null)
+            Center(
+              child: _ErrorView(
+                compact: widget.compact,
+                detail: _error!,
+                onRetry: _open,
+              ),
+            )
+          else if (covered)
+            // Hay imagen: el aviso de "conectando" va chico, en una esquina.
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Container(
+                margin: EdgeInsets.all(widget.compact ? 5 : 14),
+                padding: const EdgeInsets.all(5),
+                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                child: SizedBox(
+                  width: widget.compact ? 10 : 14,
+                  height: widget.compact ? 10 : 14,
+                  child: const CircularProgressIndicator(strokeWidth: 1.6, color: Colors.white70),
+                ),
+              ),
+            )
+          else
+            Center(
+              child: SizedBox(
+                width: widget.compact ? 18 : 26,
+                height: widget.compact ? 18 : 26,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white54,
+                ),
+              ),
+            ),
       ],
     );
   }
@@ -285,6 +479,11 @@ Future<void> _configureForRtsp(Player player) async {
   } catch (e) {
     debugPrint('No se pudieron aplicar los ajustes RTSP: $e');
   }
+  // Arranque más rápido: analiza el flujo 1 s como máximo (por defecto son
+  // hasta 5 s, sobre todo si la cámara anuncia audio y no lo envía).
+  try {
+    await platform.setProperty('demuxer-lavf-analyzeduration', '1');
+  } catch (_) {}
 }
 
 class _ErrorView extends StatelessWidget {

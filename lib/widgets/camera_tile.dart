@@ -89,7 +89,13 @@ class _CameraTileState extends State<CameraTile> {
         fit: StackFit.expand,
         children: [
           if (widget.active)
-            LiveVideo(url: url, fallbackUrl: fallback, fit: widget.fit, onStatus: _onStatus)
+            LiveVideo(
+              url: url,
+              fallbackUrl: fallback,
+              fit: widget.fit,
+              onStatus: _onStatus,
+              cacheKey: '${camera.device.id}#${camera.channel}',
+            )
           else
             const ColoredBox(color: Colors.black),
           // Sombra suave arriba para que se lea el texto sobre cualquier imagen.

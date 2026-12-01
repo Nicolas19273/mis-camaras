@@ -198,6 +198,9 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
         children: [
           PageView.builder(
             controller: _pages,
+            // Deja lista la cámara de cada lado (en SD y sin sonido): al
+            // deslizar, la siguiente ya está en vivo.
+            allowImplicitScrolling: true,
             physics: _zoomed
                 ? const NeverScrollableScrollPhysics()
                 : const PageScrollPhysics(),
@@ -212,8 +215,8 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
             itemBuilder: (context, i) => _CameraPage(
               videoKey: _videoKeys.putIfAbsent(i, () => GlobalKey<LiveVideoState>()),
               camera: widget.cameras[i],
-              quality: _quality,
-              muted: _muted,
+              quality: i == _index ? _quality : StreamQuality.sub,
+              muted: i == _index ? _muted : true,
               onTap: _toggleControls,
               onZoomChanged: (z) {
                 if (i == _index && z != _zoomed) setState(() => _zoomed = z);
@@ -478,6 +481,11 @@ class _CameraPageState extends State<_CameraPage> {
           key: widget.videoKey,
           url: url,
           fallbackUrl: fallback,
+          // La imagen SD del mosaico aparece al instante mientras carga la HD.
+          previewUrl: widget.quality == StreamQuality.main
+              ? adapterFor(camera.device.brand).rtspUrl(camera.device, camera.channel, StreamQuality.sub)
+              : null,
+          cacheKey: '${camera.device.id}#${camera.channel}',
           fit: BoxFit.contain,
           muted: widget.muted,
           compact: false,
