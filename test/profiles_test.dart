@@ -127,23 +127,45 @@ void main() {
     });
   });
 
-  group('Separar por red', () {
+  group('Separar por IP', () {
     const casa = KnownNetwork(id: 'a', name: 'Casa', subnet: '192.168.1', ssid: 'MiCasa');
     const papa = KnownNetwork(id: 'b', name: 'Casa papá', subnet: '192.168.1', ssid: 'Papa5G');
     const local = KnownNetwork(id: 'c', name: 'Local', subnet: '192.168.0');
 
-    test('Dos casas con la misma IP no se mezclan si son WiFi distintos', () {
+    test('Se separan por IP aunque todos quedaran marcados en el mismo WiFi', () {
+      const devices = [
+        Device(id: '1', name: 'NVR', brand: Brand.dahua, host: '192.168.1.108', network: 'a'),
+        Device(id: '2', name: 'Cam', brand: Brand.hikvision, host: '192.168.0.64', network: 'a'),
+        Device(id: '3', name: 'DVR', brand: Brand.dahua, host: '10.0.0.5', network: 'a'),
+        Device(id: '4', name: 'Patio', brand: Brand.hikvision, host: '192.168.1.64', network: 'a'),
+        Device(id: '5', name: 'Bodega', brand: Brand.hikvision, host: '192.168.10.2', network: 'a'),
+        Device(id: '6', name: 'Caja', brand: Brand.hikvision, host: '192.168.2.9', network: 'a'),
+      ];
+      final b = bucketsByNetwork(devices, const [casa]);
+      // Ordenados por IP (192.168.2 antes que 192.168.10).
+      expect(b.map((x) => x.label), [
+        'Red 10.0.0.x',
+        'Red 192.168.0.x',
+        'Casa (192.168.1.x)',
+        'Red 192.168.2.x',
+        'Red 192.168.10.x',
+      ]);
+      expect(b[2].devices.map((d) => d.id), ['1', '4']);
+    });
+
+    test('Dos casas con la misma IP y WiFi distintos no se mezclan', () {
       const devices = [
         Device(id: '1', name: 'NVR casa', brand: Brand.dahua, host: '192.168.1.108', network: 'a'),
         Device(id: '2', name: 'Patio', brand: Brand.hikvision, host: '192.168.1.64', network: 'a'),
         Device(id: '3', name: 'NVR papá', brand: Brand.dahua, host: '192.168.1.108', network: 'b'),
+        Device(id: '4', name: 'Sin red', brand: Brand.axis, host: '192.168.1.70'),
       ];
       final b = bucketsByNetwork(devices, const [casa, papa]);
-      expect(b.map((x) => x.label), ['Casa', 'Casa papá']);
-      expect(b.first.devices.map((d) => d.id), ['1', '2']);
+      expect(b.map((x) => x.label), ['Casa (192.168.1.x)', 'Casa papá (192.168.1.x)']);
+      expect(b.first.devices.map((d) => d.id), ['1', '2', '4']);
     });
 
-    test('Sin red asignada usa la IP, y lo remoto va aparte', () {
+    test('Los que tienen nombre en vez de IP van aparte, al final', () {
       const devices = [
         Device(id: '1', name: 'Cam 1', brand: Brand.axis, host: '10.0.0.20'),
         Device(id: '2', name: 'DVR', brand: Brand.dahua, host: '192.168.0.50'),
@@ -151,9 +173,15 @@ void main() {
         Device(id: '4', name: 'Cam 2', brand: Brand.axis, host: '10.0.0.21'),
       ];
       final b = bucketsByNetwork(devices, const [local]);
-      expect(b.map((x) => x.label), ['Red 10.0.0.x', 'Local', 'Acceso remoto']);
+      expect(b.map((x) => x.label), ['Red 10.0.0.x', 'Local (192.168.0.x)', 'micasa.ddns.net']);
       expect(b.first.devices.length, 2);
-      expect(b.last.key, 'remote');
+      expect(b.last.key, 'h:micasa.ddns.net');
+    });
+
+    test('Orden de IP como números', () {
+      final hosts = ['192.168.1.108', 'nvr.local', '192.168.1.64', '10.0.0.2', '192.168.1.9']
+        ..sort(compareHosts);
+      expect(hosts, ['10.0.0.2', '192.168.1.9', '192.168.1.64', '192.168.1.108', 'nvr.local']);
     });
 
     test('Los grupos quedan con las cámaras de cada cliente', () {

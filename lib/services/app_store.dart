@@ -26,7 +26,7 @@ class AppStore extends ChangeNotifier {
   static const _groupByBrandKey = 'group_by_brand';
   static const _groupsKey = 'camera_groups_v1';
   static const _profilesKey = 'profiles_v1';
-  static const _autoSplitKey = 'auto_split_by_network_v1';
+  static const _autoSplitKey = 'auto_split_by_ip_v2';
   static const _networksKey = 'networks_v1';
   static const _separateKey = 'separate_networks';
 
@@ -461,7 +461,7 @@ class AppStore extends ChangeNotifier {
       await _persistDevices();
       await _persistGroups();
     }
-    // Una sola vez: lo que quedó junto en "Mis cámaras" se separa por red.
+    // Una sola vez: lo que quedó junto en "Mis cámaras" se separa por IP.
     if (prefs.getBool(_autoSplitKey) != true) {
       await prefs.setBool(_autoSplitKey, true);
       for (final p in [..._profiles]) {
@@ -580,7 +580,7 @@ class AppStore extends ChangeNotifier {
     await _persistProfiles();
   }
 
-  /// Equipos de un cliente separados por la red donde están.
+  /// Equipos de un cliente separados por IP.
   List<NetworkBucket> networkBucketsOf(String profileId) => bucketsByNetwork(devicesOf(profileId), _networks);
 
   String _uniqueProfileName(String base) {
@@ -592,9 +592,9 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  /// Separa un cliente en uno por cada red (WiFi / IP). La red con más equipos
-  /// se queda en el cliente original; las demás pasan a clientes nuevos con el
-  /// nombre de su red. Devuelve cuántos clientes nuevos se crearon.
+  /// Separa un cliente en uno por cada IP (192.168.1.x, 192.168.0.x...). La
+  /// primera se queda en el cliente original; las demás pasan a clientes nuevos
+  /// con el nombre de su IP. Devuelve cuántos clientes nuevos se crearon.
   Future<int> splitProfileByNetwork(String profileId, {bool renameFirst = false}) async {
     final source = profileById(profileId);
     if (source == null) return 0;
@@ -602,24 +602,27 @@ class AppStore extends ChangeNotifier {
     if (buckets.length < 2) return 0;
 
     final targetOf = <String, String>{};
+    final now = DateTime.now();
     var created = 0;
     for (var i = 0; i < buckets.length; i++) {
       final b = buckets[i];
       String target;
       if (i == 0) {
         target = profileId;
-        if (renameFirst) {
-          final pi = _profiles.indexWhere((p) => p.id == profileId);
-          _profiles[pi] = _profiles[pi].copyWith(name: _uniqueProfileName(b.label));
-        }
+        final pi = _profiles.indexWhere((p) => p.id == profileId);
+        _profiles[pi] = _profiles[pi].copyWith(
+          name: renameFirst ? _uniqueProfileName(b.label) : null,
+          lastOpenedAt: now,
+        );
       } else {
-        target = 'p${DateTime.now().microsecondsSinceEpoch}_$i';
+        target = 'p${now.microsecondsSinceEpoch}_$i';
         _profiles.add(ClientProfile(
           id: target,
           name: _uniqueProfileName(b.label),
-          notes: 'Separado de "${source.name}" por red.',
+          notes: 'Separado de "${source.name}" por IP.',
           colorIndex: (_profiles.length) % 8,
-          createdAt: DateTime.now(),
+          // Así la lista de clientes queda en el orden de las IP.
+          createdAt: now.subtract(Duration(seconds: i)),
         ));
         created++;
       }
@@ -630,6 +633,14 @@ class AppStore extends ChangeNotifier {
     for (var i = 0; i < _devices.length; i++) {
       final t = targetOf[_devices[i].id];
       if (t != null) _devices[i] = _devices[i].copyWith(profileId: t);
+    }
+    // Dentro de cada cliente, los equipos quedan ordenados por IP.
+    for (final t in targetOf.values.toSet()) {
+      final pos = [for (var i = 0; i < _devices.length; i++) if (_devices[i].profileId == t) i];
+      final items = [for (final i in pos) _devices[i]]..sort((x, y) => compareHosts(x.host, y.host));
+      for (var k = 0; k < pos.length; k++) {
+        _devices[pos[k]] = items[k];
+      }
     }
     var seq = 0;
     final mine = _groups.where((g) => g.profileId == profileId).toList();
@@ -895,7 +906,7 @@ void reorderSubset<T>(List<T> list, bool Function(T) visible, int oldIndex, int 
 class NetworkBucket {
   NetworkBucket(this.key, this.label);
 
-  /// 'n:idDeRed', 's:192.168.1' o 'remote'.
+  /// 's:192.168.1' (o 's:192.168.1|n:idDeRed') o 'h:nombre'.
   final String key;
   final String label;
   final devices = <Device>[];
@@ -907,42 +918,78 @@ String? subnetOfHost(String host) {
   return m == null ? null : '${m[1]}.${m[2]}.${m[3]}';
 }
 
-/// Agrupa los equipos por red: primero la red WiFi a la que se asignaron
-/// (así dos casas con 192.168.1.x no se mezclan), si no los tres primeros
-/// números de la IP, y los de acceso remoto aparte. La red con más equipos
-/// va primero.
+/// Agrupa los equipos por IP: los que comparten los tres primeros números
+/// (192.168.1.x) van juntos. Solo si en una misma IP hay equipos de dos WiFi
+/// distintos con esos números (dos casas con 192.168.1.x) se separan. Los que
+/// tienen nombre en vez de IP van cada uno con su nombre. Ordenados por IP.
 List<NetworkBucket> bucketsByNetwork(List<Device> devices, List<KnownNetwork> networks) {
-  final byKey = <String, NetworkBucket>{};
+  final bySub = <String, List<Device>>{};
+  final byHost = <String, List<Device>>{};
   for (final d in devices) {
-    final net = networks.where((n) => n.id == d.network).firstOrNull;
-    final sub = d.isLocalHost ? subnetOfHost(d.host) : null;
-    String key;
-    String label;
-    if (net != null) {
-      key = 'n:${net.id}';
-      label = net.name;
-    } else if (sub != null) {
-      final same = networks.where((n) => n.subnet == sub).toList();
-      if (same.length == 1) {
-        key = 'n:${same.first.id}';
-        label = same.first.name;
-      } else {
-        key = 's:$sub';
-        label = 'Red $sub.x';
-      }
+    final sub = subnetOfHost(d.host);
+    if (sub != null) {
+      bySub.putIfAbsent(sub, () => []).add(d);
     } else {
-      key = 'remote';
-      label = 'Acceso remoto';
+      byHost.putIfAbsent(d.host.trim().toLowerCase(), () => []).add(d);
     }
-    byKey.putIfAbsent(key, () => NetworkBucket(key, label)).devices.add(d);
   }
-  final list = byKey.values.toList();
-  final order = {for (var i = 0; i < list.length; i++) list[i].key: i};
-  list.sort((a, b) {
-    final c = b.devices.length.compareTo(a.devices.length);
-    return c != 0 ? c : order[a.key]!.compareTo(order[b.key]!);
-  });
-  return list;
+  final out = <NetworkBucket>[];
+  final subs = bySub.keys.toList()..sort(compareSubnets);
+  for (final sub in subs) {
+    final list = bySub[sub]!;
+    final legit = {for (final n in networks) if (n.subnet == sub) n.id: n};
+    final parts = <String, List<Device>>{};
+    for (final d in list) {
+      final id = d.network;
+      if (id != null && legit.containsKey(id)) parts.putIfAbsent(id, () => []).add(d);
+    }
+    if (parts.length <= 1) {
+      final net = parts.isNotEmpty ? legit[parts.keys.first] : (legit.length == 1 ? legit.values.first : null);
+      out.add(NetworkBucket('s:$sub', subnetLabel(sub, net))..devices.addAll(list));
+    } else {
+      final ids = parts.keys.toList()..sort((a, b) => parts[b]!.length.compareTo(parts[a]!.length));
+      final buckets = {for (final id in ids) id: NetworkBucket('s:$sub|n:$id', subnetLabel(sub, legit[id]))};
+      for (final d in list) {
+        (buckets[d.network] ?? buckets[ids.first]!).devices.add(d);
+      }
+      out.addAll([for (final id in ids) buckets[id]!]);
+    }
+  }
+  final hosts = byHost.keys.toList()..sort();
+  for (final h in hosts) {
+    out.add(NetworkBucket('h:$h', h.isEmpty ? 'Sin dirección' : h)..devices.addAll(byHost[h]!));
+  }
+  return out;
+}
+
+/// "Red 192.168.1.x", o "Casa (192.168.1.x)" si esa red tiene nombre propio.
+String subnetLabel(String sub, KnownNetwork? net) {
+  final plain = 'Red $sub.x';
+  final name = net?.name.trim() ?? '';
+  if (name.isEmpty || name == plain) return plain;
+  return '$name ($sub.x)';
+}
+
+List<int> _octets(String s) => s.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+
+/// Ordena "10.0.0" antes que "192.168.0" y "192.168.2" antes que "192.168.10".
+int compareSubnets(String a, String b) {
+  final x = _octets(a);
+  final y = _octets(b);
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final c = x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}
+
+/// Ordena equipos por IP (los que tienen nombre en vez de IP, al final).
+int compareHosts(String a, String b) {
+  final ia = subnetOfHost(a) != null;
+  final ib = subnetOfHost(b) != null;
+  if (ia != ib) return ia ? -1 : 1;
+  if (!ia) return a.toLowerCase().compareTo(b.toLowerCase());
+  return compareSubnets(a.trim(), b.trim());
 }
 
 /// Reparte los grupos según a qué cliente quedó cada equipo: un grupo con

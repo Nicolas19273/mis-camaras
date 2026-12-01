@@ -324,3 +324,67 @@ Future<bool> deleteProfileFlow(BuildContext context, AppStore store, ClientProfi
   await store.deleteProfile(p.id);
   return true;
 }
+
+/// Separa el cliente en uno por IP, después de mostrar cómo quedará.
+Future<void> splitProfileFlow(BuildContext context, AppStore store, ClientProfile p) async {
+  final buckets = store.networkBucketsOf(p.id);
+  if (buckets.length < 2) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Separar por IP'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Los equipos con IP parecida (los mismos tres primeros números) quedan juntos, cada grupo como un cliente aparte:',
+              style: TextStyle(height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < buckets.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(buckets[i].key.startsWith('h:') ? Icons.public : Icons.lan_outlined, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(buckets[i].label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            '${plural(buckets[i].devices.length, 'equipo', 'equipos')} · '
+                            '${i == 0 ? 'se queda en "${p.name}"' : 'cliente nuevo'}',
+                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Text(
+              'Después renombras cada cliente con el lápiz o mueves equipos a mano.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Separar')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final n = await store.splitProfileByNetwork(p.id);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Listo: ${plural(n, 'cliente nuevo', 'clientes nuevos')} en la lista de clientes')),
+  );
+}

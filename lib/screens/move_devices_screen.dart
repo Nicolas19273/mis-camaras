@@ -77,7 +77,7 @@ class _MoveDevicesScreenState extends State<MoveDevicesScreen> {
               padding: const EdgeInsets.fromLTRB(8, 10, 0, 4),
               child: Row(
                 children: [
-                  Icon(b.key == 'remote' ? Icons.public : Icons.wifi, size: 16, color: AppColors.textMuted),
+                  Icon(b.key.startsWith('h:') ? Icons.public : Icons.lan_outlined, size: 16, color: AppColors.textMuted),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

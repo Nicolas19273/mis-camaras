@@ -70,6 +70,7 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
       );
 
   Future<void> _menu(ClientProfile p) async {
+    final ips = store.networkBucketsOf(p.id).length;
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -89,6 +90,16 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
               title: const Text('Abrir'),
               onTap: () => Navigator.of(ctx).pop('open'),
             ),
+            if (ips > 1)
+              ListTile(
+                leading: const Icon(Icons.call_split, color: AppColors.connecting),
+                title: const Text('Separar por IP'),
+                subtitle: Text(
+                  'Un cliente por cada IP ($ips en total)',
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                onTap: () => Navigator.of(ctx).pop('split'),
+              ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Editar ficha y PIN'),
@@ -112,6 +123,10 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
         await editProfile(context, store, p);
       case 'delete':
         await deleteProfileFlow(context, store, p);
+      case 'split':
+        if (await unlockProfile(context, p, reason: 'Para separar este cliente') && mounted) {
+          await splitProfileFlow(context, store, p);
+        }
     }
   }
 

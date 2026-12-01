@@ -151,70 +151,6 @@ class ClientScreen extends StatelessWidget {
     }
   }
 
-  /// Separa el cliente en uno por red, después de mostrar cómo quedará.
-  Future<void> _split(BuildContext context, ClientProfile p) async {
-    final buckets = store.networkBucketsOf(p.id);
-    if (buckets.length < 2) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Separar por red'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Cada red (WiFi / IP) queda como un cliente aparte, con sus equipos y grupos:',
-                style: TextStyle(height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              for (var i = 0; i < buckets.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(buckets[i].key == 'remote' ? Icons.public : Icons.wifi, size: 18),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(buckets[i].label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            Text(
-                              '${plural(buckets[i].devices.length, 'equipo', 'equipos')} · '
-                              '${i == 0 ? 'se queda en "${p.name}"' : 'cliente nuevo'}',
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const Text(
-                'Después puedes renombrar cada cliente o mover equipos a mano.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Separar')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final n = await store.splitProfileByNetwork(p.id);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Listo: ${plural(n, 'cliente nuevo', 'clientes nuevos')} en la lista de clientes')),
-    );
-  }
-
   Future<void> _delete(BuildContext context, ClientProfile p) async {
     final nav = Navigator.of(context);
     if (await deleteProfileFlow(context, store, p)) nav.popUntil((r) => r.isFirst);
@@ -327,13 +263,13 @@ class ClientScreen extends StatelessWidget {
                     if (networks > 1)
                       ListTile(
                         leading: const Icon(Icons.call_split, color: AppColors.connecting),
-                        title: const Text('Separar por red'),
+                        title: const Text('Separar por IP'),
                         subtitle: Text(
-                          'Este cliente tiene equipos de $networks redes distintas',
+                          'Tiene equipos de $networks IP distintas: un cliente por cada una',
                           style: const TextStyle(color: AppColors.textMuted),
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _split(context, p),
+                        onTap: () => splitProfileFlow(context, store, p),
                       ),
                     ListTile(
                       leading: const Icon(Icons.drive_file_move_outline),
