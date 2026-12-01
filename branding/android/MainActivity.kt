@@ -2,7 +2,9 @@ package cl.miscamaras.mis_camaras
 
 import android.Manifest
 import android.annotation.TargetApi
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
@@ -11,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +30,7 @@ import java.net.Inet4Address
  *   por red. Android solo entrega el nombre del WiFi con el permiso de
  *   ubicación (la app no usa la ubicación para nada más).
  * - hasLocation / requestLocation: revisar y pedir ese permiso.
+ * - openUri: abre el marcador (tel:), mapas (geo:) o el navegador.
  */
 class MainActivity : FlutterActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -58,6 +62,22 @@ class MainActivity : FlutterActivity() {
                     "wifiInfo" -> wifiInfo(result)
                     "hasLocation" -> result.success(hasLocation())
                     "requestLocation" -> requestLocation(result)
+                    "openUri" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri == null) {
+                            result.success(false)
+                        } else {
+                            try {
+                                val action = if (uri.startsWith("tel:")) Intent.ACTION_DIAL else Intent.ACTION_VIEW
+                                startActivity(Intent(action, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                result.success(true)
+                            } catch (e: ActivityNotFoundException) {
+                                result.success(false)
+                            } catch (e: Exception) {
+                                result.success(false)
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

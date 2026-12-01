@@ -129,7 +129,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
 
   static const _headers = {
     'Accept': 'application/vnd.github+json',
-    'User-Agent': 'MisCamaras-App',
+    'User-Agent': 'CamPro-Installer',
   };
 
   // ---------------------------------------------------------------------------
@@ -145,19 +145,19 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       FileDownloader().configureNotification(
         running: const TaskNotification(
           'Descargando actualización',
-          'Mis Cámaras {displayName} · {progress}',
+          'CamPro {displayName} · {progress}',
         ),
         complete: const TaskNotification(
           'Actualización descargada',
-          'Toca para instalar Mis Cámaras {displayName}',
+          'Toca para instalar CamPro {displayName}',
         ),
         error: const TaskNotification(
           'No se pudo descargar la actualización',
-          'Abre Mis Cámaras para reintentar',
+          'Abre CamPro Installer para reintentar',
         ),
         paused: const TaskNotification(
           'Descarga en pausa',
-          'Abre Mis Cámaras para continuar',
+          'Abre CamPro Installer para continuar',
         ),
         progressBar: true,
         tapOpensFile: true,
@@ -297,7 +297,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       final task = DownloadTask(
         taskId: _taskId,
         url: release.apkUrl,
-        filename: 'MisCamaras-${release.version}.apk',
+        filename: 'CamPro-${release.version}.apk',
         baseDirectory: BaseDirectory.applicationSupport,
         directory: 'actualizaciones',
         updates: Updates.statusAndProgress,

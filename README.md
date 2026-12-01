@@ -1,6 +1,10 @@
-# Mis Cámaras
+# CamPro Installer
 
-Una app propia para ver cámaras **Hikvision**, **Dahua**, **Vivotek**, **Axis**,
+App para **instaladores y configuradores de cámaras**: cada **cliente** tiene su propio
+perfil con sus cámaras, NVR, grupos y notas, para que las instalaciones no se mezclen.
+(Antes se llamaba *Mis Cámaras*; se actualiza encima sin perder nada.)
+
+Sirve para ver y configurar cámaras **Hikvision**, **Dahua**, **Vivotek**, **Axis**,
 **Hanwha Wisenet**, **Uniview** y casi cualquier otra marca compatible con **ONVIF**,
 todas con la misma interfaz.
 
@@ -20,7 +24,7 @@ GitHub compila la app solo cada vez que se actualiza el código.
 
 **La primera vez:**
 1. En el teléfono, abre este repositorio en Chrome y entra a **Releases**.
-2. Abre la versión más reciente y toca el archivo **MisCamaras-v0.X.X.apk**.
+2. Abre la versión más reciente y toca el archivo **CamPro-v1.X.X.apk**.
 3. Ábrelo cuando termine la descarga. Android pedirá permiso para instalar apps
    desde Chrome: acéptalo.
 
@@ -32,7 +36,7 @@ y en *Ajustes*). Toca **Actualizar ahora**:
   se abre el instalador solo. Confirma y listo, sin borrar tus equipos.
 - Si ya estaba descargada, el botón dice **Instalar ahora** y no vuelve a descargar.
 - La primera vez Android pedirá permiso para mostrar notificaciones y para que
-  *Mis Cámaras* instale actualizaciones.
+  *CamPro Installer* instale actualizaciones.
 - Si cierras la app a la fuerza desde "Recientes", Android puede detener la descarga:
   al abrir la app, toca **Continuar descarga**.
 
@@ -42,7 +46,17 @@ y en *Ajustes*). Toca **Actualizar ahora**:
 
 ---
 
-## Qué hace la versión 0.5
+## Clientes (versión 1.0)
+
+- Al abrir la app eliges un **cliente** o creas uno nuevo (nombre, dirección, teléfono,
+  contacto, notas y color). Opcional: **PIN** por cliente (se guarda solo su huella cifrada;
+  5 intentos fallidos = 30 s de espera).
+- Dentro del cliente: **En vivo**, **Equipos** y **Cliente** (ficha, estado de la instalación,
+  herramientas a un toque: buscar cámaras, agregar equipo, chequeo general, grabación,
+  reparar canal del NVR, llamar y abrir la dirección en el mapa).
+- Los equipos que ya tenías quedan en un primer cliente llamado **Mis cámaras**.
+
+## Qué más hace
 
 - **En vivo:** mosaico estilo NVR con vistas de **1, 4, 9 o 16** cámaras, estado
   de cada cámara (en vivo, conectando, sin conexión) y botón para **reconectar todas**.
@@ -122,6 +136,7 @@ lib/
 ├── config.dart               Versión y repositorio (los pone GitHub al compilar)
 ├── theme.dart                ← COLORES Y ESTILO (cámbialos a tu gusto aquí)
 ├── models/device.dart        Qué datos tiene un equipo
+├── models/profile.dart       Cliente (ficha y PIN)
 ├── brands/
 │   ├── brand_adapter.dart    Lo común a todas las marcas
 │   ├── hikvision.dart        Todo lo propio de Hikvision

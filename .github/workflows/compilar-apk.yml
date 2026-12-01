@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION_BASE: '0.9'
+  VERSION_BASE: '1.0'
 
 jobs:
   apk:
@@ -64,7 +64,7 @@ jobs:
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$MANIFEST"
-          sed -i 's|android:label="mis_camaras"|android:label="Mis Cámaras"|' "$MANIFEST"
+          sed -i 's|android:label="mis_camaras"|android:label="CamPro Installer"|' "$MANIFEST"
           # Permite hablar por HTTP con las cámaras de la red local (PTZ y configuración).
           sed -i 's|<application|<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true"|' "$MANIFEST"
           grep -n "permission\|android:label\|Cleartext" "$MANIFEST"
@@ -113,7 +113,7 @@ jobs:
           FIRMA_NUEVA: ${{ steps.firma.outputs.cache-hit != 'true' }}
         run: |
           TAG="v${VERSION_BASE}.${{ github.run_number }}"
-          APK="MisCamaras-$TAG.apk"
+          APK="CamPro-$TAG.apk"
           cp app/build/app/outputs/flutter-apk/app-release.apk "$APK"
 
           TITLE=$(printf '%s' "$COMMIT_MSG" | head -n 1)
@@ -130,5 +130,5 @@ jobs:
           gh release create "$TAG" "$APK" \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
-            --title "Mis Cámaras $TAG" \
+            --title "CamPro Installer $TAG" \
             --notes-file notas.txt

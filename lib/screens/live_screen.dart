@@ -11,6 +11,7 @@ import '../services/camera_status.dart';
 import '../services/nvr_channels.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import '../widgets/client_ui.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/camera_tile.dart';
 import '../widgets/groups.dart';
@@ -272,9 +273,9 @@ class _LiveScreenState extends State<LiveScreen> {
           appBar: AppBar(
             backgroundColor: AppColors.background,
             surfaceTintColor: Colors.transparent,
-            titleSpacing: 16,
             toolbarHeight: 64,
-            title: _Header(registry: _registry, total: allCount, cameras: store.cameras),
+            titleSpacing: 4,
+            title: _Header(store: store, registry: _registry, total: allCount, cameras: store.cameras),
             actions: [
               if (cameras.isNotEmpty) ...[
                 IconButton(
@@ -294,7 +295,7 @@ class _LiveScreenState extends State<LiveScreen> {
           body: Column(
             children: [
               if (widget.updates.hasUpdate)
-                _UpdateBanner(
+                UpdateBanner(
                   text: widget.updates.summary,
                   action: widget.updates.isDownloaded ? 'Instalar' : 'Ver',
                   progress: widget.updates.state == UpdateState.downloading
@@ -473,8 +474,9 @@ class _BrandHeader extends StatelessWidget {
 
 /// Título con el resumen de estado: "5 en vivo · 1 sin conexión".
 class _Header extends StatelessWidget {
-  const _Header({required this.registry, required this.total, required this.cameras});
+  const _Header({required this.store, required this.registry, required this.total, required this.cameras});
 
+  final AppStore store;
   final CameraStatusRegistry registry;
   final int total;
   final List<CameraRef> cameras;
@@ -501,16 +503,9 @@ class _Header extends StatelessWidget {
           dot = offline > 0 && live == 0 ? LiveStatus.offline : LiveStatus.live;
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'En vivo',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 3),
-            Row(
+        return ClientAppBarTitle(
+          store: store,
+          subtitle: Row(
               children: [
                 StatusDot(status: dot),
                 const SizedBox(width: 7),
@@ -535,8 +530,7 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ],
+          ),
         );
       },
     );
@@ -578,8 +572,8 @@ class _LayoutBar extends StatelessWidget {
   }
 }
 
-class _UpdateBanner extends StatelessWidget {
-  const _UpdateBanner({
+class UpdateBanner extends StatelessWidget {
+  const UpdateBanner({
     required this.text,
     required this.action,
     required this.onTap,
@@ -665,12 +659,12 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             const Text(
-              'Aún no tienes cámaras',
+              'Este cliente aún no tiene cámaras',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Agrega una cámara o un NVR Hikvision o Dahua para verlas aquí.',
+              'Conéctate a su WiFi y búscalas, o agrégalas a mano.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted),
             ),
@@ -678,7 +672,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onDiscover,
               icon: const Icon(Icons.wifi_find),
-              label: const Text('Buscar en mi red'),
+              label: const Text('Buscar en esta red'),
             ),
             const SizedBox(height: 10),
             TextButton.icon(

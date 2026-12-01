@@ -5,32 +5,33 @@ import '../services/app_store.dart';
 import '../services/network_watcher.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import 'client_screen.dart';
 import 'devices_screen.dart';
 import 'live_screen.dart';
-import 'settings_screen.dart';
 
-/// Estructura principal: tres pestañas abajo (En vivo, Equipos, Ajustes).
-class RootShell extends StatefulWidget {
-  const RootShell({super.key, required this.store, required this.updates});
+/// Dentro de un cliente: tres pestañas abajo (En vivo, Equipos, Cliente).
+/// Con "atrás" se vuelve a la lista de clientes.
+class ProfileShell extends StatefulWidget {
+  const ProfileShell({super.key, required this.store, required this.updates});
 
   final AppStore store;
   final UpdateService updates;
 
   @override
-  State<RootShell> createState() => _RootShellState();
+  State<ProfileShell> createState() => _ProfileShellState();
 }
 
-class _RootShellState extends State<RootShell> {
-  int _tab = 0;
+class _ProfileShellState extends State<ProfileShell> {
+  late int _tab = widget.store.devices.isEmpty ? 2 : 0;
 
   @override
   void initState() {
     super.initState();
-    // Busca actualizaciones al abrir la app, sin molestar si no hay.
-    if (widget.store.autoUpdate) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => widget.updates.check());
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskWifiName());
+    // Al entrar al cliente se revisa de inmediato en qué red estamos.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NetworkWatcher.instance?.refreshNow();
+      _maybeAskWifiName();
+    });
   }
 
   /// Una sola vez: pide ver el nombre del WiFi para separar bien los equipos por red.
@@ -45,7 +46,7 @@ class _RootShellState extends State<RootShell> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: const Text('Separar tus cámaras por red'),
+        title: const Text('Separar las cámaras por red'),
         content: const Text(
           'La app muestra solo los equipos de la red WiFi en la que estás; los de otras redes quedan '
           'en espera. Para reconocer cada WiFi por su nombre, Android pide el permiso de "ubicación". '
@@ -64,14 +65,19 @@ class _RootShellState extends State<RootShell> {
     }
   }
 
+  void _goTo(int tab) => setState(() => _tab = tab);
+
   @override
   Widget build(BuildContext context) {
+    // El cliente se borró desde su ficha: volver a la lista.
+    if (widget.store.activeProfile == null) return const Scaffold();
+
     // Solo se arma la pestaña visible: así el video se detiene al cambiar
     // de pestaña y no se gastan datos en segundo plano.
     final body = switch (_tab) {
       0 => LiveScreen(store: widget.store, updates: widget.updates),
       1 => DevicesScreen(store: widget.store),
-      _ => SettingsScreen(store: widget.store, updates: widget.updates),
+      _ => ClientScreen(store: widget.store, updates: widget.updates, onGoTo: _goTo),
     };
 
     return Scaffold(
@@ -80,7 +86,7 @@ class _RootShellState extends State<RootShell> {
         listenable: widget.updates,
         builder: (context, child) => NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: _goTo,
           backgroundColor: AppColors.surface,
           height: 64,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -98,13 +104,13 @@ class _RootShellState extends State<RootShell> {
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: widget.updates.hasUpdate,
-                child: const Icon(Icons.settings_outlined),
+                child: const Icon(Icons.storefront_outlined),
               ),
               selectedIcon: Badge(
                 isLabelVisible: widget.updates.hasUpdate,
-                child: const Icon(Icons.settings),
+                child: const Icon(Icons.storefront),
               ),
-              label: 'Ajustes',
+              label: 'Cliente',
             ),
           ],
         ),

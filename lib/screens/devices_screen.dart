@@ -6,6 +6,7 @@ import '../recording/recording_api.dart';
 import '../recording/recording_monitor.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/client_ui.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/network_sheet.dart';
 import 'device_form_screen.dart';
@@ -185,24 +186,17 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
             backgroundColor: AppColors.background,
             surfaceTintColor: Colors.transparent,
             toolbarHeight: 64,
-            titleSpacing: 16,
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Equipos',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  devices.isEmpty
-                      ? 'Ninguno todavía'
-                      : '${devices.length} ${devices.length == 1 ? 'equipo' : 'equipos'} · '
-                          '$totalCameras ${totalCameras == 1 ? 'cámara' : 'cámaras'}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                ),
-              ],
+            titleSpacing: 4,
+            title: ClientAppBarTitle(
+              store: store,
+              subtitle: Text(
+                devices.isEmpty
+                    ? 'Equipos · ninguno todavía'
+                    : 'Equipos · ${devices.length} ${devices.length == 1 ? 'equipo' : 'equipos'} · '
+                        '$totalCameras ${totalCameras == 1 ? 'cámara' : 'cámaras'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             actions: [
               IconButton(

@@ -87,7 +87,7 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
       String two(int n) => n.toString().padLeft(2, '0');
       final stamp = '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}';
       final safeName = camera.label.replaceAll(RegExp(r'[^\w]+'), '_');
-      await Gal.putImageBytes(bytes, name: 'MisCamaras_${safeName}_$stamp');
+      await Gal.putImageBytes(bytes, name: 'CamPro_${safeName}_$stamp');
       _snack('Foto guardada en la galería.');
     } catch (e) {
       _snack('No se pudo guardar la foto.');

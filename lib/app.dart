@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/root_shell.dart';
+import 'screens/profile_picker_screen.dart';
 import 'services/app_store.dart';
 import 'services/update_service.dart';
 import 'theme.dart';
@@ -17,12 +17,12 @@ class MisCamarasApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, child) => MaterialApp(
-        title: 'Mis Cámaras',
+        title: 'CamPro Installer',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(store.accent),
         home: child,
       ),
-      child: RootShell(store: store, updates: updates),
+      child: ProfilePickerScreen(store: store, updates: updates),
     );
   }
 }

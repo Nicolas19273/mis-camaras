@@ -56,6 +56,7 @@ class Device {
     this.network,
     this.channelHosts = const {},
     this.keepDuplicate = false,
+    this.profileId,
   });
 
   /// Valor de [network] para "se ve desde cualquier red" (acceso remoto).
@@ -113,6 +114,9 @@ class Device {
   /// true = mostrarla aunque también se vea dentro de un grabador.
   final bool keepDuplicate;
 
+  /// Cliente (perfil) al que pertenece.
+  final String? profileId;
+
   /// true si la dirección es de una red local (192.168.x.x, 10.x.x.x...).
   bool get isLocalHost {
     final p = host.split('.').map((e) => int.tryParse(e) ?? -1).toList();
@@ -147,6 +151,7 @@ class Device {
     bool clearNetwork = false,
     Map<int, String>? channelHosts,
     bool? keepDuplicate,
+    String? profileId,
   }) {
     return Device(
       id: id,
@@ -167,6 +172,7 @@ class Device {
       network: clearNetwork ? null : (network ?? this.network),
       channelHosts: channelHosts ?? this.channelHosts,
       keepDuplicate: keepDuplicate ?? this.keepDuplicate,
+      profileId: profileId ?? this.profileId,
     );
   }
 
@@ -191,6 +197,7 @@ class Device {
         if (channelHosts.isNotEmpty)
           'channelHosts': {for (final e in channelHosts.entries) '${e.key}': e.value},
         if (keepDuplicate) 'keepDuplicate': true,
+        if (profileId != null) 'profile': profileId,
       };
 
   factory Device.fromJson(Map<String, dynamic> json) {
@@ -233,6 +240,7 @@ class Device {
       network: json['network'] as String?,
       channelHosts: hosts,
       keepDuplicate: json['keepDuplicate'] as bool? ?? false,
+      profileId: json['profile'] as String?,
     );
   }
 }

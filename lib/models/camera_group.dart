@@ -8,6 +8,7 @@ class CameraGroup {
     required this.name,
     this.colorIndex = 0,
     this.members = const [],
+    this.profileId,
   });
 
   final String id;
@@ -19,16 +20,20 @@ class CameraGroup {
   /// Cámaras del grupo, en orden. Cada una es "idDelEquipo#canal".
   final List<String> members;
 
+  /// Cliente (perfil) al que pertenece.
+  final String? profileId;
+
   static String keyOf(String deviceId, int channel) => '$deviceId#$channel';
   static String keyOfCamera(CameraRef camera) => keyOf(camera.device.id, camera.channel);
 
   bool contains(CameraRef camera) => members.contains(keyOfCamera(camera));
 
-  CameraGroup copyWith({String? name, int? colorIndex, List<String>? members}) => CameraGroup(
+  CameraGroup copyWith({String? name, int? colorIndex, List<String>? members, String? profileId}) => CameraGroup(
         id: id,
         name: name ?? this.name,
         colorIndex: colorIndex ?? this.colorIndex,
         members: members ?? this.members,
+        profileId: profileId ?? this.profileId,
       );
 
   /// Saca las cámaras de un equipo (cuando se elimina el equipo).
@@ -56,6 +61,7 @@ class CameraGroup {
         'name': name,
         'color': colorIndex,
         'members': members,
+        if (profileId != null) 'profile': profileId,
       };
 
   factory CameraGroup.fromJson(Map<String, dynamic> json) => CameraGroup(
@@ -66,5 +72,6 @@ class CameraGroup {
           for (final m in (json['members'] as List<dynamic>? ?? const []))
             if (m is String) m,
         ],
+        profileId: json['profile'] as String?,
       );
 }

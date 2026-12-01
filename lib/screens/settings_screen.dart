@@ -225,9 +225,9 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: Icon(Icons.videocam_outlined),
-                    title: Text('Mis Cámaras'),
+                    title: Text('CamPro Installer'),
                     subtitle: Text(
-                      'Visor para cámaras Hikvision y Dahua\ngithub.com/${AppConfig.githubRepo}',
+                      'Para instaladores: cámaras por cliente\ngithub.com/${AppConfig.githubRepo}',
                       style: TextStyle(color: AppColors.textMuted, height: 1.35),
                     ),
                     isThreeLine: true,

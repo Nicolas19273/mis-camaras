@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/camera_group.dart';
 import '../models/device.dart';
 import '../models/network.dart';
+import '../models/profile.dart';
 import '../theme.dart';
 
 /// Guarda y entrega los equipos y las preferencias de la app.
@@ -24,12 +25,22 @@ class AppStore extends ChangeNotifier {
   static const _brandFilterKey = 'brand_filter';
   static const _groupByBrandKey = 'group_by_brand';
   static const _groupsKey = 'camera_groups_v1';
+  static const _profilesKey = 'profiles_v1';
   static const _networksKey = 'networks_v1';
   static const _separateKey = 'separate_networks';
 
   final _secure = const FlutterSecureStorage();
   final List<Device> _devices = [];
   final List<CameraGroup> _groups = [];
+  final List<ClientProfile> _profiles = [];
+
+  /// Cliente abierto (null = en la pantalla de clientes).
+  String? _activeProfileId;
+
+  bool _inProfile(Device d) => _activeProfileId != null && d.profileId == _activeProfileId;
+
+  /// Equipos del cliente abierto.
+  List<Device> get _scoped => _devices.where(_inProfile).toList();
   final List<KnownNetwork> _networks = [];
 
   NetInfo? _net;
@@ -48,7 +59,8 @@ class AppStore extends ChangeNotifier {
   Brand? _brandFilter;
   bool _groupByBrand = false;
 
-  List<Device> get devices => List.unmodifiable(_devices);
+  /// Equipos del cliente abierto.
+  List<Device> get devices => List.unmodifiable(_scoped);
 
   /// Columnas del mosaico: 1, 2, 3 o 4 (vistas de 1, 4, 9 o 16 cámaras).
   int get gridColumns => _gridColumns;
@@ -95,7 +107,7 @@ class AppStore extends ChangeNotifier {
   /// grabador, se muestra en el lugar de su canal, pero conectando directo a
   /// la cámara (más estable) y con el "● REC" del grabador, que es quien graba.
   /// Los canales del grabador sin cámara conectada no se muestran.
-  List<CameraRef> get cameras => composeCameras(_devices, isHere);
+  List<CameraRef> get cameras => composeCameras(_scoped, isHere);
 
   /// Cómo mostrar una cámara elegida en un grupo: si también está en un NVR,
   /// se conecta directo y el "● REC" sale del NVR (igual que en En vivo).
@@ -108,7 +120,7 @@ class AppStore extends ChangeNotifier {
       }
       return c;
     }
-    for (final x in _devices) {
+    for (final x in _scoped) {
       if (x.isRecorder || !isHere(x) || x.hiddenChannels.contains(1)) continue;
       final dup = duplicateOf(x);
       if (dup != null && dup.device.id == d.id && dup.channel == c.channel && x.host != d.host) {
@@ -170,10 +182,10 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Equipos de la red actual.
-  List<Device> get activeDevices => _devices.where(isHere).toList();
+  List<Device> get activeDevices => _scoped.where(isHere).toList();
 
   /// Equipos de otras redes (en espera).
-  List<Device> get standbyDevices => _devices.where((d) => !isHere(d)).toList();
+  List<Device> get standbyDevices => _scoped.where((d) => !isHere(d)).toList();
 
   /// Actualiza la red actual. Devuelve true si cambió.
   bool updateNetInfo(NetInfo info) {
@@ -273,18 +285,18 @@ class AppStore extends ChangeNotifier {
 
   /// Si [d] es una cámara que ya se ve dentro de un grabador (o el mismo
   /// equipo agregado dos veces), devuelve dónde se ve.
-  ({Device device, int channel})? duplicateOf(Device d) => findDuplicate(_devices, d);
+  ({Device device, int channel})? duplicateOf(Device d) => findDuplicate(_scoped, d);
 
   /// Grabador de la red actual que ya muestra la cámara con esa IP.
   Device? recorderShowing(String ip) {
-    for (final r in _devices) {
+    for (final r in _scoped) {
       if (r.isRecorder && isHere(r) && r.channelHosts.values.contains(ip)) return r;
     }
     return null;
   }
 
   /// Cámaras repetidas (ocultas en En vivo).
-  List<Device> get duplicates => _devices.where((d) => duplicateOf(d) != null).toList();
+  List<Device> get duplicates => _scoped.where((d) => duplicateOf(d) != null).toList();
 
   /// Borra las cámaras repetidas. Si tenían un nombre propio y el canal del
   /// grabador no, el nombre pasa al grabador.
@@ -311,17 +323,18 @@ class AppStore extends ChangeNotifier {
 
   /// Todas las cámaras de todos los equipos, incluidas las ocultas del mosaico.
   List<CameraRef> get allCameras => [
-        for (final d in _devices)
+        for (final d in _scoped)
           for (var ch = 1; ch <= d.channels; ch++) CameraRef(d, ch),
       ];
 
   // --- Grupos ----------------------------------------------------------------
 
   /// Grupos armados por la persona, en su orden.
-  List<CameraGroup> get groups => List.unmodifiable(_groups);
+  List<CameraGroup> get groups =>
+      List.unmodifiable(_groups.where((g) => _activeProfileId != null && g.profileId == _activeProfileId));
 
   /// Cámaras de un grupo (las que todavía existen), en el orden del grupo.
-  List<CameraRef> camerasOfGroup(CameraGroup group) => group.resolve(_devices);
+  List<CameraRef> camerasOfGroup(CameraGroup group) => group.resolve(_scoped);
 
   CameraGroup? groupById(String id) {
     for (final g in _groups) {
@@ -334,9 +347,9 @@ class AppStore extends ChangeNotifier {
   Future<void> saveGroup(CameraGroup group) async {
     final index = _groups.indexWhere((g) => g.id == group.id);
     if (index >= 0) {
-      _groups[index] = group;
+      _groups[index] = group.profileId == null ? group.copyWith(profileId: _groups[index].profileId) : group;
     } else {
-      _groups.add(group);
+      _groups.add(group.profileId == null ? group.copyWith(profileId: _activeProfileId) : group);
     }
     notifyListeners();
     await _persistGroups();
@@ -349,9 +362,7 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> moveGroup(int oldIndex, int newIndex) async {
-    if (newIndex > oldIndex) newIndex -= 1;
-    final g = _groups.removeAt(oldIndex);
-    _groups.insert(newIndex, g);
+    reorderSubset(_groups, (g) => _activeProfileId != null && g.profileId == _activeProfileId, oldIndex, newIndex);
     notifyListeners();
     await _persistGroups();
   }
@@ -422,6 +433,33 @@ class AppStore extends ChangeNotifier {
         debugPrint('No se pudieron leer los equipos guardados: $e');
       }
     }
+
+    final rawProfiles = prefs.getString(_profilesKey);
+    if (rawProfiles != null) {
+      try {
+        for (final item in jsonDecode(rawProfiles) as List<dynamic>) {
+          _profiles.add(ClientProfile.fromJson(item as Map<String, dynamic>));
+        }
+      } catch (e) {
+        debugPrint('No se pudieron leer los clientes guardados: $e');
+      }
+    }
+    // Lo que había antes de los clientes (o quedó sin cliente) pasa a uno.
+    final m = assignOrphans(_profiles, _devices, _groups);
+    if (m.changed) {
+      _profiles
+        ..clear()
+        ..addAll(m.profiles);
+      _devices
+        ..clear()
+        ..addAll(m.devices);
+      _groups
+        ..clear()
+        ..addAll(m.groups);
+      await _persistProfiles();
+      await _persistDevices();
+      await _persistGroups();
+    }
     notifyListeners();
   }
 
@@ -431,9 +469,9 @@ class AppStore extends ChangeNotifier {
   Future<void> saveDevice(Device device) async {
     final index = _devices.indexWhere((d) => d.id == device.id);
     if (index >= 0) {
-      _devices[index] = device;
+      _devices[index] = device.profileId == null ? device.copyWith(profileId: _devices[index].profileId) : device;
     } else {
-      _devices.add(device);
+      _devices.add(device.profileId == null ? device.copyWith(profileId: _activeProfileId) : device);
     }
     notifyListeners();
     await _secure.write(key: _passKey(device.id), value: device.password);
@@ -459,11 +497,84 @@ class AppStore extends ChangeNotifier {
 
   /// Cambia el orden de los equipos (arrastrar en la lista de Equipos).
   Future<void> moveDevice(int oldIndex, int newIndex) async {
-    if (newIndex > oldIndex) newIndex -= 1;
-    final d = _devices.removeAt(oldIndex);
-    _devices.insert(newIndex, d);
+    reorderSubset(_devices, _inProfile, oldIndex, newIndex);
     notifyListeners();
     await _persistDevices();
+  }
+
+  // --- Clientes (perfiles) -----------------------------------------------------
+
+  /// Clientes, del abierto más recientemente al más antiguo.
+  List<ClientProfile> get profiles {
+    final list = [..._profiles];
+    list.sort((a, b) {
+      final x = a.lastOpenedAt ?? a.createdAt ?? DateTime(2000);
+      final y = b.lastOpenedAt ?? b.createdAt ?? DateTime(2000);
+      return y.compareTo(x);
+    });
+    return list;
+  }
+
+  ClientProfile? get activeProfile => profileById(_activeProfileId);
+
+  ClientProfile? profileById(String? id) {
+    for (final p in _profiles) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  List<Device> devicesOf(String profileId) => _devices.where((d) => d.profileId == profileId).toList();
+
+  int cameraCountOf(String profileId) =>
+      devicesOf(profileId).fold(0, (sum, d) => sum + d.channels - d.hiddenChannels.length);
+
+  /// Abre un cliente: desde ahora la app muestra solo sus equipos.
+  Future<void> openProfile(String id) async {
+    final i = _profiles.indexWhere((p) => p.id == id);
+    if (i < 0) return;
+    _profiles[i] = _profiles[i].copyWith(lastOpenedAt: DateTime.now());
+    _activeProfileId = id;
+    _showAll = false;
+    _probed = false;
+    notifyListeners();
+    await _persistProfiles();
+  }
+
+  void closeProfile() {
+    _activeProfileId = null;
+    notifyListeners();
+  }
+
+  Future<void> saveProfile(ClientProfile profile) async {
+    final i = _profiles.indexWhere((p) => p.id == profile.id);
+    if (i >= 0) {
+      _profiles[i] = profile;
+    } else {
+      _profiles.add(profile);
+    }
+    notifyListeners();
+    await _persistProfiles();
+  }
+
+  /// Borra el cliente con todos sus equipos y grupos (las cámaras no se tocan).
+  Future<void> deleteProfile(String id) async {
+    for (final d in devicesOf(id)) {
+      await _secure.delete(key: _passKey(d.id));
+    }
+    _devices.removeWhere((d) => d.profileId == id);
+    _groups.removeWhere((g) => g.profileId == id);
+    _profiles.removeWhere((p) => p.id == id);
+    if (_activeProfileId == id) _activeProfileId = null;
+    notifyListeners();
+    await _persistDevices();
+    await _persistGroups();
+    await _persistProfiles();
+  }
+
+  Future<void> _persistProfiles() async {
+    final data = jsonEncode(_profiles.map((p) => p.toJson()).toList());
+    await (await _p()).setString(_profilesKey, data);
   }
 
   /// Marca o desmarca un canal como "no es PTZ".
@@ -637,3 +748,50 @@ List<CameraRef> composeCameras(List<Device> devices, bool Function(Device) isHer
   return result;
 }
 
+
+
+/// Asigna los equipos y grupos sin cliente (o con un cliente que ya no existe)
+/// a un cliente "Mis cámaras", creándolo si hace falta. Así nada se pierde al
+/// pasar de la app antigua a los clientes.
+({List<ClientProfile> profiles, List<Device> devices, List<CameraGroup> groups, bool changed}) assignOrphans(
+    List<ClientProfile> profiles, List<Device> devices, List<CameraGroup> groups) {
+  final ids = {for (final p in profiles) p.id};
+  final orphanDevices = devices.where((d) => d.profileId == null || !ids.contains(d.profileId)).length;
+  final orphanGroups = groups.where((g) => g.profileId == null || !ids.contains(g.profileId)).length;
+  if (orphanDevices == 0 && orphanGroups == 0) {
+    return (profiles: profiles, devices: devices, groups: groups, changed: false);
+  }
+  final outProfiles = [...profiles];
+  var target = outProfiles.where((p) => p.name == 'Mis cámaras').firstOrNull;
+  if (target == null) {
+    target = ClientProfile(
+      id: 'p${DateTime.now().microsecondsSinceEpoch}',
+      name: 'Mis cámaras',
+      notes: 'Equipos que tenías antes de los clientes.',
+      colorIndex: 0,
+      createdAt: DateTime.now(),
+    );
+    outProfiles.add(target);
+  }
+  final id = target.id;
+  return (
+    profiles: outProfiles,
+    devices: [for (final d in devices) d.profileId == null || !ids.contains(d.profileId) ? d.copyWith(profileId: id) : d],
+    groups: [for (final g in groups) g.profileId == null || !ids.contains(g.profileId) ? g.copyWith(profileId: id) : g],
+    changed: true,
+  );
+}
+
+/// Mueve un elemento dentro de los visibles (los del cliente abierto) sin
+/// desordenar los de los demás clientes.
+void reorderSubset<T>(List<T> list, bool Function(T) visible, int oldIndex, int newIndex) {
+  if (newIndex > oldIndex) newIndex -= 1;
+  final positions = [for (var i = 0; i < list.length; i++) if (visible(list[i])) i];
+  if (oldIndex < 0 || oldIndex >= positions.length) return;
+  final items = [for (final i in positions) list[i]];
+  final moved = items.removeAt(oldIndex);
+  items.insert(newIndex.clamp(0, items.length), moved);
+  for (var k = 0; k < positions.length; k++) {
+    list[positions[k]] = items[k];
+  }
+}
