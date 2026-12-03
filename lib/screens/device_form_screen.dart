@@ -396,6 +396,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               validator: _validateHost,
             ),
             const SectionLabel('2 · Cómo entrar'),
+            const SizedBox(height: 6),
             TextFormField(
               controller: _user,
               decoration: fieldDecoration('Usuario'),
@@ -427,6 +428,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               validator: _validateChannels,
             ),
             const SectionLabel('3 · Dónde está'),
+            const SizedBox(height: 6),
             DropdownButtonFormField<String?>(
               initialValue: _networkItems().any((i) => i.value == _network) ? _network : null,
               items: _networkItems(),

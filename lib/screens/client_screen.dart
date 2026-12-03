@@ -241,7 +241,7 @@ class ClientScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 1.4,
+                childAspectRatio: 1.25,
                 children: [for (final t in tools) _ToolTile(tool: t)],
               ),
 
