@@ -46,6 +46,15 @@ y en *Ajustes*). Toca **Actualizar ahora**:
 
 ---
 
+### Firma de la app (para que siempre se pueda actualizar)
+
+La clave con que se firma la app tiene un **respaldo cifrado** en `firma/`, que se
+abre con el secreto `FIRMA_CLAVE` del repositorio (Settings → Secrets and variables →
+Actions). Antes de publicar, GitHub comprueba que la firma sea la misma de la versión
+anterior: si cambiara, no publica. Detalles en `firma/LEEME.md`.
+
+---
+
 ## Clientes (versión 1.0)
 
 - Al abrir la app eliges un **cliente** o creas uno nuevo (nombre, dirección, teléfono,
