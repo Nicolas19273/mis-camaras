@@ -41,15 +41,44 @@ jobs:
           channel: stable
           cache: true
 
-      # La firma de la app se guarda entre compilaciones. Si cambia, Android
+      # La firma de la app tiene que ser SIEMPRE la misma: si cambia, Android
       # no deja instalar la versión nueva encima de la anterior.
-      # El flujo "mantener-firma.yml" evita que GitHub la borre por inactividad.
-      - name: Recuperar firma de la app
+      # 1) Respaldo cifrado en el repositorio (firma/debug.keystore.enc), que se
+      #    abre con el secreto FIRMA_CLAVE. Es la fuente principal.
+      # 2) Caché de GitHub (antes la única). "mantener-firma.yml" evita que se borre.
+      - name: Recuperar firma de la app (caché)
         id: firma
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: firma-app-v1
+
+      - name: Recuperar firma de la app (respaldo cifrado)
+        id: respaldo
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          RESPALDO=firma/debug.keystore.enc
+          mkdir -p ~/.android
+          if [ -f "$RESPALDO" ]; then
+            if [ -z "$FIRMA_CLAVE" ]; then
+              echo "::error::Existe el respaldo de la firma pero falta el secreto FIRMA_CLAVE (Settings → Secrets and variables → Actions)."
+              exit 1
+            fi
+            if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FIRMA_CLAVE \
+                 -in "$RESPALDO" -out ~/.android/debug.keystore; then
+              echo "::error::No se pudo abrir el respaldo de la firma: FIRMA_CLAVE no es la misma con que se guardó."
+              exit 1
+            fi
+            echo "origen=respaldo" >> "$GITHUB_OUTPUT"
+            echo "Firma: respaldo cifrado del repositorio."
+          elif [ -f ~/.android/debug.keystore ]; then
+            echo "origen=cache" >> "$GITHUB_OUTPUT"
+            echo "Firma: caché de GitHub (todavía no hay respaldo cifrado)."
+          else
+            echo "origen=nueva" >> "$GITHUB_OUTPUT"
+            echo "::warning::No hay firma guardada: esta compilación creará una nueva."
+          fi
 
       - name: Armar proyecto Flutter
         run: |
@@ -106,11 +135,58 @@ jobs:
           --dart-define=VERSION_NAME=${{ env.VERSION_BASE }}.${{ github.run_number }}
           --dart-define=GITHUB_REPO=${{ github.repository }}
 
+      # Freno de seguridad: si la firma del APK nuevo no es la misma que la de la
+      # última versión publicada, no se publica (la gente no podría actualizar).
+      - name: Comprobar que la firma no cambió
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          huella() { "$APKSIGNER" verify --print-certs "$1" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}'; }
+          NUEVA=$(huella app/build/app/outputs/flutter-apk/app-release.apk)
+          echo "Huella de la firma (APK nuevo): $NUEVA"
+          mkdir -p anterior
+          if gh release download --repo "${{ github.repository }}" --pattern '*.apk' --dir anterior 2>/dev/null; then
+            ANTERIOR=$(huella "$(ls anterior/*.apk | head -n1)")
+            echo "Huella de la firma (última versión publicada): $ANTERIOR"
+            if [ "$NUEVA" != "$ANTERIOR" ]; then
+              echo "::error::La firma cambió: no se publica esta versión, porque no se podría instalar encima de la anterior. Revisa FIRMA_CLAVE y el respaldo en firma/."
+              exit 1
+            fi
+            echo "La firma es la misma de siempre."
+          else
+            echo "No hay versiones publicadas para comparar."
+          fi
+
+      # La primera vez que existe FIRMA_CLAVE, se guarda en el repositorio un
+      # respaldo cifrado de la firma (ya comprobada en el paso anterior).
+      - name: Guardar respaldo cifrado de la firma
+        if: steps.respaldo.outputs.origen != 'respaldo'
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          if [ -z "$FIRMA_CLAVE" ]; then
+            echo "::warning::Falta el secreto FIRMA_CLAVE: la firma sigue dependiendo solo de la caché de GitHub."
+            exit 0
+          fi
+          mkdir -p firma
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:FIRMA_CLAVE \
+            -in ~/.android/debug.keystore -out firma/debug.keystore.enc
+          # Comprobar que se puede abrir antes de guardarlo.
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FIRMA_CLAVE \
+            -in firma/debug.keystore.enc | cmp - ~/.android/debug.keystore
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firma/debug.keystore.enc
+          git commit -m "Respaldo cifrado de la firma de la app [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
+          echo "Respaldo cifrado guardado en firma/debug.keystore.enc."
+
       - name: Publicar APK en Releases
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
-          FIRMA_NUEVA: ${{ steps.firma.outputs.cache-hit != 'true' }}
+          FIRMA_NUEVA: ${{ steps.respaldo.outputs.origen == 'nueva' }}
         run: |
           TAG="v${VERSION_BASE}.${{ github.run_number }}"
           APK="CamPro-$TAG.apk"

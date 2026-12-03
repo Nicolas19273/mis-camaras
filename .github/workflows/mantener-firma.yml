@@ -1,4 +1,6 @@
 # GitHub borra lo guardado en caché si nadie lo usa en 7 días.
+# (La fuente principal de la firma es ahora el respaldo cifrado en firma/;
+# esta caché queda como segunda copia.)
 # Este flujo "toca" la firma de la app cada semana para que no se pierda;
 # así las actualizaciones siempre se pueden instalar encima de la versión anterior.
 
