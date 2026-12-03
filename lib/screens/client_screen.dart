@@ -9,6 +9,7 @@ import '../services/nvr_channels.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
+import '../widgets/text_prompt.dart';
 import 'device_form_screen.dart';
 import 'discovery_screen.dart';
 import 'health_screen.dart';
@@ -19,7 +20,7 @@ import 'profile_editor_screen.dart';
 import 'recording_screen.dart';
 import 'settings_screen.dart';
 
-/// Pestaña "Cliente": su ficha, el estado de la instalación y las
+/// Pestaña "Inicio" del cliente: su ficha, el estado de la instalación y las
 /// herramientas del instalador a un toque.
 class ClientScreen extends StatelessWidget {
   const ClientScreen({super.key, required this.store, required this.updates, required this.onGoTo});
@@ -81,25 +82,14 @@ class ClientScreen extends StatelessWidget {
   }
 
   Future<void> _editNotes(BuildContext context, ClientProfile p) async {
-    final controller = TextEditingController(text: p.notes ?? '');
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Notas de la instalación'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 4,
-          maxLines: 10,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldDecoration('Notas', hint: 'Ej: NVR en la bodega, disco de 2 TB…'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Guardar')),
-        ],
-      ),
+    final text = await showTextPrompt(
+      context,
+      title: 'Notas de la instalación',
+      label: 'Notas',
+      initial: p.notes ?? '',
+      hint: 'Ej: NVR en la bodega, disco de 2 TB…',
+      minLines: 4,
+      maxLines: 10,
     );
     if (text != null) await store.saveProfile(p.copyWith(notes: text.trim()));
   }
@@ -251,7 +241,7 @@ class ClientScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 1.3,
+                childAspectRatio: 1.25,
                 children: [for (final t in tools) _ToolTile(tool: t)],
               ),
 
@@ -434,7 +424,7 @@ class _ToolTile extends StatelessWidget {
                 ),
                 child: Icon(tool.icon, color: color, size: 21),
               ),
-              const Spacer(),
+              const SizedBox(height: 10),
               Text(
                 tool.title,
                 maxLines: 1,
@@ -444,7 +434,7 @@ class _ToolTile extends StatelessWidget {
               const SizedBox(height: 1),
               Text(
                 tool.subtitle,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),

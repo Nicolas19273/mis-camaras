@@ -81,6 +81,56 @@ class OnvifClient {
 
   Future<void> reboot() => _call(_devicePath, '<tds:SystemReboot/>');
 
+  // --- Hora -------------------------------------------------------------------
+
+  /// Hora de la cámara (en UTC), o null si no la informa.
+  Future<DateTime?> systemTimeUtc() async {
+    final body = await _call(_devicePath, '<tds:GetSystemDateAndTime/>');
+    _lastTimeXml = body;
+    return parseOnvifUtc(body);
+  }
+
+  String? _lastTimeXml;
+
+  /// Pone la hora de la cámara (se manda en UTC; se conserva su zona horaria).
+  Future<void> setSystemTime(DateTime when) async {
+    _lastTimeXml ??= await _call(_devicePath, '<tds:GetSystemDateAndTime/>');
+    await _call(_devicePath, buildOnvifSetTime(when, tz: onvifValue(_lastTimeXml!, 'TZ')));
+  }
+
+  // --- Red --------------------------------------------------------------------
+
+  /// IP, máscara, puerta de enlace, DHCP y MAC de la cámara.
+  Future<OnvifNetwork> network() async {
+    final ifaces = await _call(_devicePath, '<tds:GetNetworkInterfaces/>');
+    String? gateway;
+    try {
+      gateway = onvifValue(await _call(_devicePath, '<tds:GetNetworkDefaultGateway/>'), 'IPv4Address');
+    } on OnvifException {
+      // Algunas cámaras no lo informan: se deja vacío.
+    }
+    final net = parseOnvifNetwork(ifaces, gateway: gateway);
+    if (net == null) throw OnvifException('La cámara no informó su configuración de red.');
+    return net;
+  }
+
+  /// Cambia la IP. Primero la puerta de enlace (mientras la cámara todavía
+  /// responde en la IP de siempre) y después la IP. Si la cámara pide
+  /// reiniciarse para aplicar el cambio, se reinicia.
+  Future<void> setNetwork(OnvifNetwork current, {required bool dhcp, required String ip, required int prefix, required String gateway}) async {
+    if (!dhcp && gateway.isNotEmpty && gateway != current.gateway) {
+      await _call(_devicePath, buildOnvifSetGateway(gateway));
+    }
+    final body = await _call(_devicePath, buildOnvifSetInterface(current.token, dhcp: dhcp, ip: ip, prefix: prefix));
+    if ((onvifValue(body, 'RebootNeeded') ?? '').toLowerCase() == 'true') {
+      try {
+        await _call(_devicePath, '<tds:SystemReboot/>');
+      } catch (_) {
+        // Si se corta acá, la cámara ya está reiniciando.
+      }
+    }
+  }
+
   // --- Video ------------------------------------------------------------------
 
   Future<List<OnvifProfile>> profiles() async {
@@ -293,3 +343,100 @@ DateTime? parseOnvifUtc(String xml) {
   if (year < 2000) return null;
   return DateTime.utc(year, v('Month'), v('Day'), v('Hour'), v('Minute'), v('Second'));
 }
+
+/// Configuración de red de una cámara según ONVIF.
+class OnvifNetwork {
+  const OnvifNetwork({
+    required this.token,
+    required this.dhcp,
+    required this.ip,
+    required this.prefix,
+    this.gateway,
+    this.mac,
+  });
+
+  /// Nombre interno de la interfaz (por ejemplo "eth0").
+  final String token;
+  final bool dhcp;
+  final String ip;
+  final int prefix;
+  final String? gateway;
+  final String? mac;
+}
+
+/// Lee la respuesta de GetNetworkInterfaces (la primera interfaz con IPv4).
+OnvifNetwork? parseOnvifNetwork(String xml, {String? gateway}) {
+  final iface = RegExp(r'<(?:[\w-]+:)?NetworkInterfaces\s[^>]*token="([^"]+)"[^>]*>([\s\S]*?)</(?:[\w-]+:)?NetworkInterfaces>')
+      .firstMatch(xml);
+  if (iface == null) return null;
+  final body = iface.group(2)!;
+  final ipv4 = RegExp(r'<(?:[\w-]+:)?IPv4>([\s\S]*?)</(?:[\w-]+:)?IPv4>').firstMatch(body)?.group(1) ?? '';
+  final dhcp = (onvifValue(ipv4, 'DHCP') ?? 'false').trim().toLowerCase() == 'true';
+  // Con DHCP la IP está en <FromDHCP>; fija, en <Manual>.
+  final section = RegExp(dhcp
+          ? r'<(?:[\w-]+:)?FromDHCP>([\s\S]*?)</(?:[\w-]+:)?FromDHCP>'
+          : r'<(?:[\w-]+:)?Manual>([\s\S]*?)</(?:[\w-]+:)?Manual>')
+      .firstMatch(ipv4)
+      ?.group(1);
+  final source = section ??
+      RegExp(r'<(?:[\w-]+:)?(?:Manual|FromDHCP|LinkLocal)>([\s\S]*?)</').firstMatch(ipv4)?.group(1) ??
+      '';
+  final ip = onvifValue(source, 'Address');
+  if (ip == null || ip.isEmpty) return null;
+  return OnvifNetwork(
+    token: iface.group(1)!,
+    dhcp: dhcp,
+    ip: ip.trim(),
+    prefix: int.tryParse(onvifValue(source, 'PrefixLength') ?? '') ?? 24,
+    gateway: (gateway ?? '').trim().isEmpty ? null : gateway!.trim(),
+    mac: onvifValue(body, 'HwAddress')?.trim(),
+  );
+}
+
+String buildOnvifSetInterface(String token, {required bool dhcp, required String ip, required int prefix}) =>
+    '<tds:SetNetworkInterfaces>'
+    '<tds:InterfaceToken>$token</tds:InterfaceToken>'
+    '<tds:NetworkInterface>'
+    '<tt:Enabled>true</tt:Enabled>'
+    '<tt:IPv4><tt:Enabled>true</tt:Enabled>'
+    '${dhcp ? '' : '<tt:Manual><tt:Address>$ip</tt:Address><tt:PrefixLength>$prefix</tt:PrefixLength></tt:Manual>'}'
+    '<tt:DHCP>$dhcp</tt:DHCP></tt:IPv4>'
+    '</tds:NetworkInterface>'
+    '</tds:SetNetworkInterfaces>';
+
+String buildOnvifSetGateway(String gateway) =>
+    '<tds:SetNetworkDefaultGateway><tds:IPv4Address>$gateway</tds:IPv4Address></tds:SetNetworkDefaultGateway>';
+
+/// Hora manual en UTC. Se conserva la zona horaria de la cámara si la informó.
+String buildOnvifSetTime(DateTime when, {String? tz}) {
+  final u = when.toUtc();
+  return '<tds:SetSystemDateAndTime>'
+      '<tds:DateTimeType>Manual</tds:DateTimeType>'
+      '<tds:DaylightSavings>false</tds:DaylightSavings>'
+      '${tz != null && tz.trim().isNotEmpty ? '<tds:TimeZone><tt:TZ>${tz.trim()}</tt:TZ></tds:TimeZone>' : ''}'
+      '<tds:UTCDateTime>'
+      '<tt:Date><tt:Year>${u.year}</tt:Year><tt:Month>${u.month}</tt:Month><tt:Day>${u.day}</tt:Day></tt:Date>'
+      '<tt:Time><tt:Hour>${u.hour}</tt:Hour><tt:Minute>${u.minute}</tt:Minute><tt:Second>${u.second}</tt:Second></tt:Time>'
+      '</tds:UTCDateTime>'
+      '</tds:SetSystemDateAndTime>';
+}
+
+/// Prefijo (24) ↔ máscara (255.255.255.0).
+int prefixFromMask(String mask) {
+  final parts = mask.split('.').map((p) => int.tryParse(p) ?? 0);
+  var bits = 0;
+  for (final p in parts) {
+    var v = p;
+    while (v > 0) {
+      bits += v & 1;
+      v >>= 1;
+    }
+  }
+  return bits;
+}
+
+String maskFromPrefix(int prefix) {
+  final m = prefix <= 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF;
+  return [24, 16, 8, 0].map((s) => (m >> s) & 0xFF).join('.');
+}
+

@@ -1,4 +1,5 @@
 import '../models/device.dart';
+import '../onvif/onvif_client.dart';
 import '../recording/recording.dart' show dahuaTime, parseDeviceTime;
 import 'camera_http.dart';
 
@@ -19,11 +20,26 @@ class DeviceClock {
   final Device device;
   final CameraHttp _http;
 
-  static bool supports(Device d) => d.brand == Brand.hikvision || d.brand == Brand.dahua;
+  /// Hikvision y Dahua con su propia API; las demás marcas por ONVIF.
+  static bool supports(Device d) => true;
 
-  void close() => _http.close();
+  bool get _onvif => !device.brand.hasFullApi;
+  OnvifClient? _ov;
+  OnvifClient get _onvifClient => _ov ??= OnvifClient(device);
+
+  void close() {
+    _http.close();
+    _ov?.close();
+  }
 
   Future<DateTime?> read() async {
+    if (_onvif) {
+      try {
+        return (await _onvifClient.systemTimeUtc())?.toLocal();
+      } on OnvifException catch (e) {
+        throw ClockException(e.auth ? 'Usuario o contraseña incorrectos (ONVIF).' : 'No respondió por ONVIF: ${e.message}');
+      }
+    }
     if (device.brand == Brand.hikvision) {
       final r = await _http.get('/ISAPI/System/time');
       _check(r.statusCode);
@@ -42,6 +58,16 @@ class DeviceClock {
   /// Pone la hora del teléfono en el equipo.
   Future<void> setToPhone() async {
     final now = DateTime.now();
+    if (_onvif) {
+      try {
+        await _onvifClient.setSystemTime(now);
+        return;
+      } on OnvifException catch (e) {
+        throw ClockException(e.auth
+            ? 'Usuario o contraseña incorrectos, o sin permiso para cambiar la hora (ONVIF).'
+            : 'La cámara no aceptó la hora por ONVIF: ${e.message}');
+      }
+    }
     if (device.brand == Brand.hikvision) {
       final r = await _http.get('/ISAPI/System/time');
       _check(r.statusCode);

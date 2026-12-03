@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../brands/brand_adapter.dart';
 import '../models/device.dart';
@@ -18,10 +19,13 @@ import '../widgets/groups.dart';
 import '../widgets/layout_chip.dart';
 import '../widgets/status_dot.dart';
 import '../widgets/network_sheet.dart';
+import '../widgets/first_time_hint.dart';
 import '../widgets/paged_grid.dart';
+import '../widgets/text_prompt.dart';
 import '../widgets/update_sheet.dart';
 import 'camera_view_screen.dart';
 import 'device_form_screen.dart';
+import 'device_tools_screen.dart';
 import 'discovery_screen.dart';
 import 'group_editor_screen.dart';
 import 'mosaic_screen.dart';
@@ -98,8 +102,12 @@ class _LiveScreenState extends State<LiveScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,
+      // Con muchas opciones el menú no cabía en celulares chicos: ahora se desplaza.
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       builder: (ctx) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -175,41 +183,33 @@ class _LiveScreenState extends State<LiveScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Editar equipo'),
+              leading: const Icon(Icons.build_outlined),
+              title: const Text('Ficha del equipo'),
+              subtitle: const Text(
+                'Información, herramientas y editar',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _pushPaused(DeviceFormScreen(store: widget.store, device: camera.device));
+                _pushPaused(DeviceToolsScreen(store: widget.store, device: camera.device));
               },
             ),
             const SizedBox(height: 8),
           ],
+         ),
         ),
       ),
     );
   }
 
   Future<void> _rename(CameraRef camera) async {
-    final controller = TextEditingController(text: camera.device.channelNames[camera.channel] ?? '');
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Renombrar cámara'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldDecoration('Nombre', hint: camera.label),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Guardar')),
-        ],
-      ),
+    final name = await showTextPrompt(
+      context,
+      title: 'Renombrar cámara',
+      label: 'Nombre',
+      initial: camera.device.channelNames[camera.channel] ?? '',
+      hint: camera.label,
     );
-    controller.dispose();
     if (name == null) return;
     final d = widget.store.deviceById(camera.device.id);
     if (d == null) return;
@@ -249,8 +249,14 @@ class _LiveScreenState extends State<LiveScreen> {
       registry: _registry,
       showLabel: store.showLabels,
       quality: quality,
-      onTap: () => _openCamera(cameras, index),
-      onLongPress: () => _showTileMenu(cameras, index),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _openCamera(cameras, index);
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _showTileMenu(cameras, index);
+      },
     );
   }
 
@@ -338,6 +344,19 @@ class _LiveScreenState extends State<LiveScreen> {
                         sectionHeader: grouped
                             ? (section, n) => _BrandHeader(brand: section as Brand, count: n)
                             : null,
+                        footer: const FirstTimeHint(
+                          id: 'en_vivo_v1',
+                          title: 'Cómo usar el mosaico',
+                          lines: [
+                            HintLine(Icons.touch_app_outlined, 'Toca una cámara para verla en grande.'),
+                            HintLine(Icons.back_hand_outlined,
+                                'Mantén presionada una cámara para renombrarla, ver su grabación o abrir la ficha del equipo.'),
+                            HintLine(Icons.swipe_outlined,
+                                'Si hay más cámaras que cuadros, desliza de lado para pasar de página.'),
+                            HintLine(Icons.grid_view_outlined,
+                                'Arriba eliges cuántas ver a la vez (1, 4, 9 o 16) y filtras por marca.'),
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -416,8 +435,16 @@ class _BrandBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: SingleChildScrollView(
+            // El borde derecho se desvanece: así se nota que hay más marcas deslizando.
+            child: ShaderMask(
+             blendMode: BlendMode.dstIn,
+             shaderCallback: (r) => const LinearGradient(
+               colors: [Colors.white, Colors.white, Colors.transparent],
+               stops: [0, 0.88, 1],
+             ).createShader(r),
+             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 24),
               child: Row(
                 children: [
                   chip(label: 'Todas · $total', active: selected == null, onTap: () => onSelect(null)),
@@ -430,6 +457,7 @@ class _BrandBar extends StatelessWidget {
                     ),
                 ],
               ),
+             ),
             ),
           ),
           IconButton(

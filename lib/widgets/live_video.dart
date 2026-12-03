@@ -484,6 +484,13 @@ Future<void> _configureForRtsp(Player player) async {
   try {
     await platform.setProperty('demuxer-lavf-analyzeduration', '1');
   } catch (_) {}
+  // Menos retraso: no junta video antes de mostrarlo (las cámaras ya mandan
+  // a su ritmo) y muestra cada cuadro apenas llega. Si alguna cámara se viera
+  // a saltos con esto, este es el primer ajuste a revisar.
+  try {
+    await platform.setProperty('demuxer-lavf-o', 'fflags=+nobuffer');
+    await platform.setProperty('video-latency-hacks', 'yes');
+  } catch (_) {}
 }
 
 class _ErrorView extends StatelessWidget {

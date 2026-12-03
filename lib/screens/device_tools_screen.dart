@@ -9,13 +9,16 @@ import '../services/network_config.dart';
 import '../services/nvr_channels.dart';
 import '../theme.dart';
 import '../widgets/brand_badge.dart';
+import '../widgets/rec_status.dart';
 import 'channels_screen.dart';
+import 'device_form_screen.dart';
 import 'network_screen.dart';
 import 'nvr_repair_screen.dart';
 import 'recording_screen.dart';
 
-/// Herramientas de un equipo: información, cámaras, IP, rescate y reinicio.
-/// Devuelve la IP nueva al cerrar, si cambió.
+/// Ficha de un equipo: información, estado de la grabación y todas sus
+/// herramientas (cámaras, IP, rescate y reinicio), más editar y eliminar.
+/// Es lo que se abre al tocar un equipo. Devuelve la IP nueva al cerrar, si cambió.
 class DeviceToolsScreen extends StatefulWidget {
   const DeviceToolsScreen({super.key, required this.store, required this.device});
 
@@ -67,6 +70,36 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
       api.close();
       if (mounted) setState(() => _loadingInfo = false);
     }
+  }
+
+  Future<void> _editData() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DeviceFormScreen(store: widget.store, device: _device, showTools: false),
+    ));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _delete() async {
+    final d = _device;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Eliminar de la app'),
+        content: Text('¿Quitar "${d.name}" de la app? El equipo no se modifica: sigue grabando igual.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await widget.store.deleteDevice(d.id);
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _openNetwork() async {
@@ -199,7 +232,32 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
         if (!didPop) Navigator.of(context).pop(_newHost);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Herramientas')),
+        appBar: AppBar(
+          title: const Text('Ficha del equipo'),
+          actions: [
+            IconButton(
+              tooltip: 'Editar datos',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _editData,
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (v) {
+                if (v == 'eliminar') _delete();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'eliminar',
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline, color: AppColors.danger),
+                    title: Text('Eliminar de la app', style: TextStyle(color: AppColors.danger)),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
           children: [
@@ -247,9 +305,27 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (RecordingApi.supports(device))
+                  RecStatusChip(
+                    device: device,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => RecordingScreen(store: widget.store, device: _device),
+                    )),
+                  ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _editData,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Editar datos'),
+                ),
+              ],
+            ),
             const SectionLabel('Grabación'),
             _ToolTile(
-              icon: Icons.fiber_manual_record,
+              icon: Icons.album_outlined,
               title: 'Grabación',
               subtitle: RecordingApi.supports(device)
                   ? 'Disco o tarjeta SD, grabar siempre o con movimiento, y ver si está grabando'
@@ -282,10 +358,12 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
             _ToolTile(
               icon: Icons.lan_outlined,
               title: 'Cambiar IP',
-              subtitle: device.brand.hasFullApi
-                  ? 'Con modo seguro, respaldo y rescate automático'
-                  : 'Por ahora solo Hikvision y Dahua. En esta marca, hazlo desde su página web.',
-              onTap: device.brand.hasFullApi ? _openNetwork : null,
+              subtitle: !NetworkConfig.supports(device)
+                  ? 'En grabadores de esta marca, hazlo desde su página web.'
+                  : NetworkConfig.viaOnvif(device)
+                      ? 'Por ONVIF, con modo seguro y respaldo. Pruébalo primero en una cámara a mano.'
+                      : 'Con modo seguro, respaldo y rescate automático',
+              onTap: NetworkConfig.supports(device) ? _openNetwork : null,
             ),
             const SizedBox(height: 8),
             _ToolTile(
