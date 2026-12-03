@@ -20,7 +20,7 @@ import 'profile_editor_screen.dart';
 import 'recording_screen.dart';
 import 'settings_screen.dart';
 
-/// Pestaña "Cliente": su ficha, el estado de la instalación y las
+/// Pestaña "Inicio" del cliente: su ficha, el estado de la instalación y las
 /// herramientas del instalador a un toque.
 class ClientScreen extends StatelessWidget {
   const ClientScreen({super.key, required this.store, required this.updates, required this.onGoTo});
@@ -241,7 +241,7 @@ class ClientScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 1.3,
+                childAspectRatio: 1.4,
                 children: [for (final t in tools) _ToolTile(tool: t)],
               ),
 
@@ -424,7 +424,7 @@ class _ToolTile extends StatelessWidget {
                 ),
                 child: Icon(tool.icon, color: color, size: 21),
               ),
-              const Spacer(),
+              const SizedBox(height: 10),
               Text(
                 tool.title,
                 maxLines: 1,
@@ -434,7 +434,7 @@ class _ToolTile extends StatelessWidget {
               const SizedBox(height: 1),
               Text(
                 tool.subtitle,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),

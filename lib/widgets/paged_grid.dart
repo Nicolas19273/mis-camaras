@@ -45,6 +45,7 @@ class PagedCameraGrid extends StatefulWidget {
     required this.tileBuilder,
     this.sectionOf,
     this.sectionHeader,
+    this.footer,
   });
 
   /// Cuántas cámaras hay.
@@ -58,6 +59,9 @@ class PagedCameraGrid extends StatefulWidget {
   /// Sección de cada cámara (para verlas separadas por marca).
   final Object? Function(int index)? sectionOf;
   final Widget Function(Object section, int countInSection)? sectionHeader;
+
+  /// Algo para mostrar debajo del mosaico (por ejemplo, una pista de uso).
+  final Widget? footer;
 
   @override
   State<PagedCameraGrid> createState() => _PagedCameraGridState();
@@ -152,6 +156,7 @@ class _PagedCameraGridState extends State<PagedCameraGrid> {
               ),
             ),
           if (pages.length > 1) _indicator(pages.length, p),
+          if (widget.footer != null) widget.footer!,
         ],
       ),
     );

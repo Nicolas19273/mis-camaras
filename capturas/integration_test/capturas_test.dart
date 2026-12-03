@@ -396,8 +396,8 @@ void main() {
         }
       });
 
-      await paso('pestaña Cliente', () async {
-        await volverAlCliente(pestana: 'Cliente');
+      await paso('pestaña Inicio', () async {
+        await volverAlCliente(pestana: 'Inicio');
         await captura('cliente');
         await bajar();
         await captura('cliente-abajo');

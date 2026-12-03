@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/device.dart';
 import '../recording/recording_api.dart';
@@ -256,7 +257,10 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _openFicha(context, d),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _openFicha(context, d);
+          },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 2, 12),
             child: Row(

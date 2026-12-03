@@ -66,7 +66,9 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
     _channels = TextEditingController(text: '${d?.channels ?? 1}');
     _rtspMain = TextEditingController(text: d?.rtspMain ?? '');
     _rtspSub = TextEditingController(text: d?.rtspSub ?? '');
-    _showAdvanced = (d?.rtspMain ?? '').isNotEmpty;
+    // Las opciones avanzadas se muestran abiertas si el equipo usa algo distinto de lo típico.
+    _showAdvanced = (d?.rtspMain ?? '').isNotEmpty ||
+        (d != null && (d.rtspPort != 554 || d.httpPort != 80));
     _network = widget.device?.network ??
         widget.template?.network ??
         (widget.store.currentNetwork?.id ?? (widget.store.netInfo?.hasNetwork == true ? _hereValue : null));
@@ -271,11 +273,40 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
             child: TextButton.icon(
               onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
               icon: Icon(open ? Icons.expand_less : Icons.expand_more),
-              label: const Text('Rutas de video (avanzado)'),
+              label: const Text('Opciones avanzadas: puertos y rutas de video'),
             ),
           ),
         if (open) ...[
-          const SizedBox(height: 8),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Text(
+              'Casi nunca hace falta cambiar esto: cada marca ya trae sus valores típicos.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _rtspPort,
+                  decoration: fieldDecoration('Puerto de video (RTSP)', helper: 'Normalmente 554'),
+                  keyboardType: TextInputType.number,
+                  validator: _validatePort,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _httpPort,
+                  decoration: fieldDecoration('Puerto web (HTTP)', helper: 'Normalmente 80'),
+                  keyboardType: TextInputType.number,
+                  validator: _validatePort,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           TextFormField(
             controller: _rtspMain,
             decoration: fieldDecoration(
@@ -317,6 +348,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const SectionLabel('1 · Qué equipo es'),
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
               child: Text('Marca', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
@@ -363,30 +395,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               autocorrect: false,
               validator: _validateHost,
             ),
-            gap,
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _rtspPort,
-                    decoration: fieldDecoration('Puerto RTSP'),
-                    keyboardType: TextInputType.number,
-                    validator: _validatePort,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _httpPort,
-                    decoration: fieldDecoration('Puerto HTTP'),
-                    keyboardType: TextInputType.number,
-                    validator: _validatePort,
-                  ),
-                ),
-              ],
-            ),
-            gap,
+            const SectionLabel('2 · Cómo entrar'),
             TextFormField(
               controller: _user,
               decoration: fieldDecoration('Usuario'),
@@ -412,19 +421,20 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               controller: _channels,
               decoration: fieldDecoration(
                 'Canales',
-                helper: 'Cámara sola = 1. NVR/DVR = cantidad de cámaras conectadas.',
+                helper: 'Cámara sola = 1. Grabador (NVR/DVR) = cuántas cámaras tiene conectadas.',
               ),
               keyboardType: TextInputType.number,
               validator: _validateChannels,
             ),
-            gap,
+            const SectionLabel('3 · Dónde está'),
             DropdownButtonFormField<String?>(
               initialValue: _networkItems().any((i) => i.value == _network) ? _network : null,
               items: _networkItems(),
               onChanged: (v) => setState(() => _network = v),
               decoration: fieldDecoration(
                 'Red',
-                helper: 'Solo se ve cuando estás en esa red. "Cualquier red" para acceso desde afuera.',
+                helper: 'La red WiFi donde está instalado. La app solo lo conecta cuando estás en esa red; '
+                    'así no mezcla equipos de distintos clientes. "Cualquier red": se intenta siempre.',
               ),
             ),
             const SizedBox(height: 8),

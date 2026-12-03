@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/app_store.dart';
@@ -86,7 +87,10 @@ class _ProfileShellState extends State<ProfileShell> {
         listenable: widget.updates,
         builder: (context, child) => NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: _goTo,
+          onDestinationSelected: (t) {
+            HapticFeedback.selectionClick();
+            _goTo(t);
+          },
           backgroundColor: AppColors.surface,
           height: 64,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -104,13 +108,13 @@ class _ProfileShellState extends State<ProfileShell> {
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: widget.updates.hasUpdate,
-                child: const Icon(Icons.storefront_outlined),
+                child: const Icon(Icons.home_outlined),
               ),
               selectedIcon: Badge(
                 isLabelVisible: widget.updates.hasUpdate,
-                child: const Icon(Icons.storefront),
+                child: const Icon(Icons.home),
               ),
-              label: 'Cliente',
+              label: 'Inicio',
             ),
           ],
         ),

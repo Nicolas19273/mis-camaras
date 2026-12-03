@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../brands/brand_adapter.dart';
 import '../models/device.dart';
@@ -18,6 +19,7 @@ import '../widgets/groups.dart';
 import '../widgets/layout_chip.dart';
 import '../widgets/status_dot.dart';
 import '../widgets/network_sheet.dart';
+import '../widgets/first_time_hint.dart';
 import '../widgets/paged_grid.dart';
 import '../widgets/text_prompt.dart';
 import '../widgets/update_sheet.dart';
@@ -247,8 +249,14 @@ class _LiveScreenState extends State<LiveScreen> {
       registry: _registry,
       showLabel: store.showLabels,
       quality: quality,
-      onTap: () => _openCamera(cameras, index),
-      onLongPress: () => _showTileMenu(cameras, index),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _openCamera(cameras, index);
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _showTileMenu(cameras, index);
+      },
     );
   }
 
@@ -336,6 +344,19 @@ class _LiveScreenState extends State<LiveScreen> {
                         sectionHeader: grouped
                             ? (section, n) => _BrandHeader(brand: section as Brand, count: n)
                             : null,
+                        footer: const FirstTimeHint(
+                          id: 'en_vivo_v1',
+                          title: 'Cómo usar el mosaico',
+                          lines: [
+                            HintLine(Icons.touch_app_outlined, 'Toca una cámara para verla en grande.'),
+                            HintLine(Icons.back_hand_outlined,
+                                'Mantén presionada una cámara para renombrarla, ver su grabación o abrir la ficha del equipo.'),
+                            HintLine(Icons.swipe_outlined,
+                                'Si hay más cámaras que cuadros, desliza de lado para pasar de página.'),
+                            HintLine(Icons.grid_view_outlined,
+                                'Arriba eliges cuántas ver a la vez (1, 4, 9 o 16) y filtras por marca.'),
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -414,8 +435,16 @@ class _BrandBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: SingleChildScrollView(
+            // El borde derecho se desvanece: así se nota que hay más marcas deslizando.
+            child: ShaderMask(
+             blendMode: BlendMode.dstIn,
+             shaderCallback: (r) => const LinearGradient(
+               colors: [Colors.white, Colors.white, Colors.transparent],
+               stops: [0, 0.88, 1],
+             ).createShader(r),
+             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 24),
               child: Row(
                 children: [
                   chip(label: 'Todas · $total', active: selected == null, onTap: () => onSelect(null)),
@@ -428,6 +457,7 @@ class _BrandBar extends StatelessWidget {
                     ),
                 ],
               ),
+             ),
             ),
           ),
           IconButton(
