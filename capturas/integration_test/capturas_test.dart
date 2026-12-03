@@ -55,7 +55,7 @@ void main() {
 
     Future<bool> tocar(Finder f, {bool largo = false, String? nota}) async {
       if (f.evaluate().isEmpty) {
-        registro.add('no encontré: ${nota ?? f.describeMatch(Plural.one)}');
+        registro.add('no encontré: ${nota ?? f.toString()}');
         return false;
       }
       try {
