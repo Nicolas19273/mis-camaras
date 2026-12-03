@@ -1,0 +1,313 @@
+// Recorre la app en un emulador con datos de prueba y cámaras simuladas, y
+// saca una captura de cada pantalla (para revisar la interfaz).
+//
+// No es una prueba de «pasa / no pasa»: si un paso no encuentra lo que busca,
+// lo anota en el registro y sigue con el siguiente, para no perder capturas.
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:mis_camaras/app.dart';
+import 'package:mis_camaras/models/device.dart';
+import 'package:mis_camaras/models/profile.dart';
+import 'package:mis_camaras/services/app_store.dart';
+import 'package:mis_camaras/services/update_service.dart';
+
+/// El emulador llega al computador que lo corre (donde están las cámaras simuladas) por esta IP.
+const anfitrion = '10.0.2.2';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('capturas de la interfaz', (tester) async {
+    final erroresOriginal = FlutterError.onError;
+    final registro = <String>[];
+    FlutterError.onError = (detalle) => registro.add('ERROR UI: ${detalle.exceptionAsString().split('\n').first}');
+
+    var numero = 0;
+    late Directory carpeta;
+
+    Future<void> espera([int ms = 800]) async {
+      // Sin pumpAndSettle: el video y el reloj se mueven siempre.
+      final fin = DateTime.now().add(Duration(milliseconds: ms));
+      while (DateTime.now().isBefore(fin)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> captura(String nombre) async {
+      numero++;
+      final archivo = '${numero.toString().padLeft(2, '0')}-$nombre';
+      await espera(400);
+      try {
+        final bytes = await binding.takeScreenshot(archivo);
+        await File('${carpeta.path}/$archivo.png').writeAsBytes(bytes);
+        registro.add('captura: $archivo');
+      } catch (e) {
+        registro.add('NO SE PUDO CAPTURAR $archivo: $e');
+      }
+    }
+
+    Future<bool> tocar(Finder f, {bool largo = false, String? nota}) async {
+      if (f.evaluate().isEmpty) {
+        registro.add('no encontré: ${nota ?? f.describeMatch(Plural.one)}');
+        return false;
+      }
+      try {
+        if (largo) {
+          await tester.longPress(f.first, warnIfMissed: false);
+        } else {
+          await tester.tap(f.first, warnIfMissed: false);
+        }
+      } catch (e) {
+        registro.add('falló tocar ${nota ?? ''}: $e');
+        return false;
+      }
+      await espera();
+      return true;
+    }
+
+    Future<void> atras() async {
+      await tester.binding.handlePopRoute();
+      await espera();
+    }
+
+    Future<void> bajar() async {
+      final lista = find.byType(Scrollable);
+      if (lista.evaluate().isEmpty) return;
+      try {
+        await tester.drag(lista.last, const Offset(0, -500), warnIfMissed: false);
+      } catch (_) {}
+      await espera();
+    }
+
+    Future<void> paso(String nombre, Future<void> Function() hacer) async {
+      registro.add('--- $nombre');
+      try {
+        await hacer();
+      } catch (e) {
+        registro.add('FALLÓ EL PASO $nombre: $e');
+      }
+    }
+
+    try {
+      carpeta = Directory('${(await getApplicationDocumentsDirectory()).path}/capturas');
+      await carpeta.create(recursive: true);
+
+      MediaKit.ensureInitialized();
+      final store = AppStore();
+      await store.load();
+
+      // ------------------------------------------------------------ datos de prueba
+      final ahora = DateTime.now();
+      await store.saveProfile(ClientProfile(
+        id: 'demo-ferreteria',
+        name: 'Ferretería Los Lagos',
+        address: 'Av. Mackenna 1234, Osorno',
+        phone: '+56 9 1234 5678',
+        contact: 'Carlos (dueño)',
+        notes: 'Router en la bodega. NVR detrás del mesón.',
+        colorIndex: 1,
+        createdAt: ahora.subtract(const Duration(days: 40)),
+        lastOpenedAt: ahora.subtract(const Duration(days: 2)),
+      ));
+      await store.saveProfile(ClientProfile(
+        id: 'demo-casa',
+        name: 'Casa Familia Soto',
+        address: 'Los Carrera 88, Osorno',
+        colorIndex: 3,
+        createdAt: ahora.subtract(const Duration(days: 10)),
+      ));
+      await store.saveDevice(const Device(
+        id: 'demo-nvr',
+        name: 'NVR Mesón',
+        brand: Brand.hikvision,
+        host: anfitrion,
+        rtspPort: 8554,
+        httpPort: 8080,
+        password: 'demo',
+        channels: 4,
+        channelNames: {1: 'Entrada', 2: 'Caja', 3: 'Bodega', 4: 'Estacionamiento'},
+        network: Device.anyNetwork,
+        profileId: 'demo-ferreteria',
+      ));
+      await store.saveDevice(const Device(
+        id: 'demo-dahua',
+        name: 'Cámara patio',
+        brand: Brand.dahua,
+        host: anfitrion,
+        rtspPort: 8554,
+        httpPort: 8081,
+        password: 'demo',
+        network: Device.anyNetwork,
+        profileId: 'demo-ferreteria',
+      ));
+      await store.saveDevice(const Device(
+        id: 'demo-vivotek',
+        name: 'Domo pasillo',
+        brand: Brand.vivotek,
+        host: anfitrion,
+        rtspPort: 8554,
+        httpPort: 8082,
+        password: 'demo',
+        network: Device.anyNetwork,
+        profileId: 'demo-ferreteria',
+      ));
+      store.closeProfile();
+
+      await tester.pumpWidget(MisCamarasApp(store: store, updates: UpdateService()));
+      await binding.convertFlutterSurfaceToImage();
+      await espera(1500);
+
+      // ------------------------------------------------------------ recorrido
+      await paso('lista de clientes', () async {
+        await captura('clientes');
+      });
+
+      await paso('nuevo cliente', () async {
+        if (await tocar(find.text('Nuevo cliente'), nota: 'Nuevo cliente')) {
+          await captura('nuevo-cliente');
+          await bajar();
+          await captura('nuevo-cliente-abajo');
+          await atras();
+        }
+      });
+
+      await paso('ajustes', () async {
+        if (await tocar(find.byTooltip('Ajustes de la app'), nota: 'Ajustes')) {
+          await captura('ajustes');
+          await bajar();
+          await captura('ajustes-abajo');
+          await atras();
+        }
+      });
+
+      await paso('entrar al cliente', () async {
+        await tocar(find.text('Ferretería Los Lagos'), nota: 'cliente demo');
+        await espera(1200);
+        if (find.text('Separar las cámaras por red').evaluate().isNotEmpty) {
+          await captura('aviso-red');
+          await tocar(find.text('Ahora no'));
+        }
+        await espera(10000); // que conecte el video
+        await captura('en-vivo');
+      });
+
+      await paso('menú de una cámara (toque largo)', () async {
+        if (await tocar(find.text('Entrada'), largo: true, nota: 'cámara Entrada')) {
+          await captura('menu-camara');
+          if (await tocar(find.text('Ver en pantalla completa'))) {
+            await espera(5000);
+            await captura('pantalla-completa');
+            await tester.tapAt(tester.getCenter(find.byType(Scaffold).last));
+            await espera();
+            await captura('pantalla-completa-controles');
+            await atras();
+          } else {
+            await atras();
+          }
+        }
+      });
+
+      await paso('mosaico a pantalla completa', () async {
+        if (await tocar(find.byTooltip('Mosaico en pantalla completa'))) {
+          await espera(5000);
+          await captura('mosaico-completo');
+          await atras();
+        }
+      });
+
+      await paso('grabación (desde el menú de la cámara)', () async {
+        if (await tocar(find.text('Entrada'), largo: true, nota: 'cámara Entrada')) {
+          if (await tocar(find.text('Grabación'))) {
+            await espera(4000);
+            await captura('grabacion');
+            await atras();
+          } else {
+            await atras();
+          }
+        }
+      });
+
+      await paso('reparar conexión con el NVR', () async {
+        if (await tocar(find.text('Caja'), largo: true, nota: 'cámara Caja')) {
+          if (await tocar(find.text('Reparar conexión con el NVR'))) {
+            await espera(4000);
+            await captura('reparar-nvr');
+            await bajar();
+            await captura('reparar-nvr-abajo');
+            await atras();
+          } else {
+            await atras();
+          }
+        }
+      });
+
+      await paso('pestaña Equipos', () async {
+        await tocar(find.text('Equipos').last, nota: 'pestaña Equipos');
+        await espera(2000);
+        await captura('equipos');
+      });
+
+      await paso('formulario de un equipo', () async {
+        if (await tocar(find.text('NVR Mesón'), nota: 'equipo NVR')) {
+          await captura('equipo-formulario');
+          await bajar();
+          await captura('equipo-formulario-abajo');
+          if (await tocar(find.text('Herramientas del equipo'))) {
+            await espera(4000);
+            await captura('herramientas');
+            await bajar();
+            await captura('herramientas-abajo');
+            await atras();
+          }
+          await atras();
+        }
+      });
+
+      await paso('chequeo general', () async {
+        if (await tocar(find.byTooltip('Chequeo general'))) {
+          await espera(6000);
+          await captura('chequeo-general');
+          await atras();
+        }
+      });
+
+      await paso('buscar en mi red', () async {
+        if (await tocar(find.byTooltip('Buscar en mi red'))) {
+          await espera(6000);
+          await captura('buscar-en-red');
+          await atras();
+        }
+      });
+
+      await paso('grupos', () async {
+        if (await tocar(find.textContaining('Grupos'), nota: 'pestaña Grupos')) {
+          await captura('grupos');
+          await tocar(find.textContaining('Equipos').first);
+        }
+      });
+
+      await paso('pestaña Cliente', () async {
+        await tocar(find.text('Cliente').last, nota: 'pestaña Cliente');
+        await espera(1500);
+        await captura('cliente');
+        await bajar();
+        await captura('cliente-abajo');
+        await bajar();
+        await captura('cliente-final');
+      });
+    } finally {
+      for (final linea in registro) {
+        // ignore: avoid_print
+        print('[capturas] $linea');
+      }
+      FlutterError.onError = erroresOriginal;
+    }
+  });
+}

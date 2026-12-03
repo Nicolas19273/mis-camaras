@@ -1,0 +1,12 @@
+# Cámaras simuladas: un solo video de prueba («fuente», lo publica ffmpeg) que
+# responde en las rutas RTSP de todas las marcas que usa la app.
+rtspAddress: :8554
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+paths:
+  fuente:
+  "~^(Streaming|cam|media|profile|live|axis-media|unicast|LiveChannel|onvif|h264|stream).*":
+    source: rtsp://127.0.0.1:8554/fuente
+    sourceOnDemand: yes

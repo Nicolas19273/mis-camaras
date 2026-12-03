@@ -1,0 +1,146 @@
+# Saca capturas de todas las pantallas de la app en un emulador de Android,
+# con datos de prueba y cámaras simuladas (para revisar la interfaz).
+# Corre a mano (Actions → Capturas de la interfaz → Run workflow) o al subir
+# cambios a una rama que empiece con «interfaz».
+# Las capturas quedan como «artifact» y en la rama «capturas-resultado».
+
+name: Capturas de la interfaz
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['interfaz**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capturas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Armar proyecto Flutter
+        run: |
+          flutter --version
+          flutter create --org cl.miscamaras --project-name mis_camaras --platforms android app
+          rm -rf app/lib app/test
+          cp -r lib test app/
+          cd app
+          flutter pub add media_kit media_kit_video media_kit_libs_video \
+            shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider
+
+          # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$MANIFEST"
+          sed -i 's|android:label="mis_camaras"|android:label="CamPro Installer"|' "$MANIFEST"
+          # Permite hablar por HTTP con las cámaras de la red local (PTZ y configuración).
+          sed -i 's|<application|<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+          grep -n "permission\|android:label\|Cleartext" "$MANIFEST"
+
+          # El descargador en segundo plano necesita Kotlin 2.1 o más nuevo.
+          SETTINGS=android/settings.gradle.kts
+          [ -f "$SETTINGS" ] || SETTINGS=android/settings.gradle
+          KV=$(grep -oE 'org\.jetbrains\.kotlin\.android"\)? version "[0-9.]+' "$SETTINGS" | grep -oE '[0-9.]+$' || true)
+          echo "Kotlin del proyecto: ${KV:-desconocido}"
+          if [ -n "$KV" ] && [ "$(printf '%s\n' "$KV" 2.1.0 | sort -V | head -n1)" != "2.1.0" ]; then
+            sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[0-9.]+/\12.1.20/' "$SETTINGS"
+            echo "Kotlin actualizado a 2.1.20"
+          fi
+          grep -n "kotlin" "$SETTINGS" || true
+
+          # Actividad principal con el permiso de búsqueda en la red (MulticastLock).
+          MAIN_ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -n1)
+          echo "MainActivity: $MAIN_ACTIVITY"
+          head -n1 "$MAIN_ACTIVITY"
+          cp ../branding/android/MainActivity.kt "$MAIN_ACTIVITY"
+
+          # Ícono propio de la app.
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r ../branding/android/res/. android/app/src/main/res/
+
+      - name: Agregar la prueba de capturas
+        working-directory: app
+        run: |
+          flutter pub add 'dev:integration_test:{"sdk":"flutter"}' 'dev:flutter_driver:{"sdk":"flutter"}'
+          cp -r ../capturas/integration_test ../capturas/test_driver .
+
+      - name: Cámaras simuladas (mediamtx + ffmpeg)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          curl -sSL -o mediamtx.tar.gz https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz
+          mkdir -p mediamtx && tar -xzf mediamtx.tar.gz -C mediamtx
+          nohup ./mediamtx/mediamtx capturas/mediamtx.yml > mediamtx.log 2>&1 &
+          sleep 2
+          nohup ffmpeg -nostdin -re -f lavfi -i "testsrc2=size=1280x720:rate=15" \
+            -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -g 30 -pix_fmt yuv420p \
+            -f rtsp rtsp://127.0.0.1:8554/fuente > ffmpeg.log 2>&1 &
+          sleep 5
+          ffprobe -v error -rtsp_transport tcp -show_entries stream=codec_name,width,height \
+            "rtsp://127.0.0.1:8554/Streaming/Channels/102" && echo "Cámara simulada OK"
+
+      - name: Activar KVM (emulador rápido)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Recorrer la app y sacar capturas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: app
+          script: |
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/capturas_test.dart -d emulator-5554 2>&1 | tee ../drive.log || true
+            adb exec-out run-as cl.miscamaras.mis_camaras tar c app_flutter/capturas > ../capturas-app.tar || true
+
+      - name: Juntar capturas
+        if: always()
+        run: |
+          mkdir -p resultado
+          [ -s capturas-app.tar ] && tar -xf capturas-app.tar -C resultado --strip-components=2 || true
+          [ -d app/capturas ] && cp -n app/capturas/*.png resultado/ 2>/dev/null || true
+          grep '\[capturas\]' drive.log > resultado/registro.txt || true
+          tail -n 80 drive.log > resultado/final-del-log.txt || true
+          cp mediamtx.log ffmpeg.log resultado/ 2>/dev/null || true
+          ls -la resultado
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: resultado/
+          retention-days: 14
+
+      - name: Guardar capturas en la rama capturas-resultado
+        if: always()
+        run: |
+          cd resultado
+          git init -q -b capturas-resultado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Capturas de ${{ github.sha }} [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:capturas-resultado
