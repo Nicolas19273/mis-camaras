@@ -114,6 +114,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: app
           script: |
+            adb reverse tcp:8554 tcp:8554
             flutter drive --driver=test_driver/integration_test.dart --target=integration_test/capturas_test.dart -d emulator-5554 2>&1 | tee ../drive.log || true
             adb exec-out run-as cl.miscamaras.mis_camaras tar c app_flutter/capturas > ../capturas-app.tar || true
 

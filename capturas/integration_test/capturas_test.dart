@@ -5,7 +5,9 @@
 // lo anota en el registro y sigue con el siguiente, para no perder capturas.
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -16,10 +18,42 @@ import 'package:mis_camaras/app.dart';
 import 'package:mis_camaras/models/device.dart';
 import 'package:mis_camaras/models/profile.dart';
 import 'package:mis_camaras/services/app_store.dart';
+import 'package:mis_camaras/services/frame_cache.dart';
 import 'package:mis_camaras/services/update_service.dart';
 
 /// El emulador llega al computador que lo corre (donde están las cámaras simuladas) por esta IP.
 const anfitrion = '10.0.2.2';
+
+/// Segunda dirección del mismo computador (con «adb reverse»), para que la app
+/// no tome las cámaras sueltas como repetidas del NVR.
+const anfitrion2 = '127.0.0.1';
+
+/// Una «última imagen» de prueba para cada cámara: en el emulador el video no
+/// se dibuja, así que la app muestra esta imagen (como hace mientras conecta).
+Future<List<int>> imagenDePrueba(String nombre, int tono) async {
+  const w = 640.0, h = 360.0;
+  final grabadora = ui.PictureRecorder();
+  final c = Canvas(grabadora);
+  final cielo = HSLColor.fromAHSL(1, (tono * 47 % 360).toDouble(), 0.25, 0.32).toColor();
+  c.drawRect(const Rect.fromLTWH(0, 0, w, h),
+      Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(0, h), [cielo, const Color(0xFF1C2028)]));
+  c.drawRect(const Rect.fromLTWH(0, h * 0.62, w, h * 0.38), Paint()..color = const Color(0xFF2A2D33));
+  final edificio = Paint()..color = const Color(0xFF3A3F48);
+  c.drawRect(Rect.fromLTWH(60.0 + tono * 30 % 200, 110, 180, 120), edificio);
+  c.drawRect(Rect.fromLTWH(330.0 - tono * 20 % 120, 80, 220, 150), edificio);
+  final ventana = Paint()..color = const Color(0xFF8FA3B8).withValues(alpha: 0.5);
+  for (var i = 0; i < 4; i++) {
+    c.drawRect(Rect.fromLTWH(350.0 - tono * 20 % 120 + i * 50, 100, 30, 30), ventana);
+  }
+  final texto = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: 18))
+    ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF)))
+    ..addText('$nombre   2026-12-03 10:24:1$tono');
+  final parrafo = texto.build()..layout(const ui.ParagraphConstraints(width: 600));
+  c.drawParagraph(parrafo, const Offset(16, 12));
+  final imagen = await grabadora.endRecording().toImage(w.toInt(), h.toInt());
+  final datos = await imagen.toByteData(format: ui.ImageByteFormat.png);
+  return datos!.buffer.asUint8List();
+}
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -140,7 +174,7 @@ void main() {
         id: 'demo-dahua',
         name: 'Cámara patio',
         brand: Brand.dahua,
-        host: anfitrion,
+        host: anfitrion2,
         rtspPort: 8554,
         httpPort: 8081,
         password: 'demo',
@@ -151,7 +185,7 @@ void main() {
         id: 'demo-vivotek',
         name: 'Domo pasillo',
         brand: Brand.vivotek,
-        host: anfitrion,
+        host: 'localhost',
         rtspPort: 8554,
         httpPort: 8082,
         password: 'demo',
@@ -159,6 +193,14 @@ void main() {
         profileId: 'demo-ferreteria',
       ));
       store.closeProfile();
+      final imagenes = {
+        'demo-nvr#1': 'Entrada', 'demo-nvr#2': 'Caja', 'demo-nvr#3': 'Bodega',
+        'demo-nvr#4': 'Estacionamiento', 'demo-dahua#1': 'Patio', 'demo-vivotek#1': 'Pasillo',
+      };
+      var tono = 0;
+      for (final e in imagenes.entries) {
+        await FrameCache.instance.save(e.key, Uint8List.fromList(await imagenDePrueba(e.value, tono++)));
+      }
 
       await tester.pumpWidget(MisCamarasApp(store: store, updates: UpdateService()));
       await binding.convertFlutterSurfaceToImage();
@@ -189,12 +231,15 @@ void main() {
 
       await paso('entrar al cliente', () async {
         await tocar(find.text('Ferretería Los Lagos'), nota: 'cliente demo');
-        await espera(1200);
+        // El aviso del WiFi aparece un momento después de entrar.
+        for (var i = 0; i < 40 && find.text('Separar las cámaras por red').evaluate().isEmpty; i++) {
+          await espera(200);
+        }
         if (find.text('Separar las cámaras por red').evaluate().isNotEmpty) {
           await captura('aviso-red');
           await tocar(find.text('Ahora no'));
         }
-        await espera(10000); // que conecte el video
+        await espera(8000); // que conecte el video
         await captura('en-vivo');
       });
 
