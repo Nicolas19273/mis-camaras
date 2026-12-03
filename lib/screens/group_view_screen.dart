@@ -76,8 +76,11 @@ class _GroupViewScreenState extends State<GroupViewScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       builder: (ctx) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -110,6 +113,7 @@ class _GroupViewScreenState extends State<GroupViewScreen> {
             ),
             const SizedBox(height: 8),
           ],
+         ),
         ),
       ),
     );

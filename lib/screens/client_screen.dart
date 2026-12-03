@@ -9,6 +9,7 @@ import '../services/nvr_channels.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
+import '../widgets/text_prompt.dart';
 import 'device_form_screen.dart';
 import 'discovery_screen.dart';
 import 'health_screen.dart';
@@ -81,25 +82,14 @@ class ClientScreen extends StatelessWidget {
   }
 
   Future<void> _editNotes(BuildContext context, ClientProfile p) async {
-    final controller = TextEditingController(text: p.notes ?? '');
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Notas de la instalación'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 4,
-          maxLines: 10,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldDecoration('Notas', hint: 'Ej: NVR en la bodega, disco de 2 TB…'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Guardar')),
-        ],
-      ),
+    final text = await showTextPrompt(
+      context,
+      title: 'Notas de la instalación',
+      label: 'Notas',
+      initial: p.notes ?? '',
+      hint: 'Ej: NVR en la bodega, disco de 2 TB…',
+      minLines: 4,
+      maxLines: 10,
     );
     if (text != null) await store.saveProfile(p.copyWith(notes: text.trim()));
   }

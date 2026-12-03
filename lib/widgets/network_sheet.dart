@@ -5,6 +5,7 @@ import '../models/network.dart';
 import '../services/app_store.dart';
 import '../services/network_watcher.dart';
 import '../theme.dart';
+import 'text_prompt.dart';
 
 /// Barra fina en En vivo: en qué red estás y cuántos equipos quedaron en
 /// espera (de otras redes).
@@ -118,25 +119,13 @@ class _NetworkSheetState extends State<_NetworkSheet> {
   }
 
   Future<void> _rename(KnownNetwork n) async {
-    final controller = TextEditingController(text: n.name);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Nombre de la red'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldDecoration('Nombre', hint: 'Ej: Casa, Trabajo, Local'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Guardar')),
-        ],
-      ),
+    final name = await showTextPrompt(
+      context,
+      title: 'Nombre de la red',
+      label: 'Nombre',
+      initial: n.name,
+      hint: 'Ej: Casa, Trabajo, Local',
     );
-    controller.dispose();
     if (name != null) await store.renameNetwork(n.id, name);
   }
 

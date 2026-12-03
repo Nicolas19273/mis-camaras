@@ -19,6 +19,7 @@ import '../widgets/layout_chip.dart';
 import '../widgets/status_dot.dart';
 import '../widgets/network_sheet.dart';
 import '../widgets/paged_grid.dart';
+import '../widgets/text_prompt.dart';
 import '../widgets/update_sheet.dart';
 import 'camera_view_screen.dart';
 import 'device_form_screen.dart';
@@ -98,8 +99,12 @@ class _LiveScreenState extends State<LiveScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,
+      // Con muchas opciones el menú no cabía en celulares chicos: ahora se desplaza.
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       builder: (ctx) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -184,32 +189,20 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
             const SizedBox(height: 8),
           ],
+         ),
         ),
       ),
     );
   }
 
   Future<void> _rename(CameraRef camera) async {
-    final controller = TextEditingController(text: camera.device.channelNames[camera.channel] ?? '');
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Renombrar cámara'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldDecoration('Nombre', hint: camera.label),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Guardar')),
-        ],
-      ),
+    final name = await showTextPrompt(
+      context,
+      title: 'Renombrar cámara',
+      label: 'Nombre',
+      initial: camera.device.channelNames[camera.channel] ?? '',
+      hint: camera.label,
     );
-    controller.dispose();
     if (name == null) return;
     final d = widget.store.deviceById(camera.device.id);
     if (d == null) return;

@@ -76,6 +76,8 @@ InputDecoration fieldDecoration(
     labelText: label,
     hintText: hint,
     helperText: helper,
+    // Las ayudas se leen completas (antes se cortaban con «…»).
+    helperMaxLines: 4,
     suffixIcon: suffix,
     filled: true,
     fillColor: AppColors.surfaceHigh,
