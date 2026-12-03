@@ -23,6 +23,7 @@ import '../widgets/text_prompt.dart';
 import '../widgets/update_sheet.dart';
 import 'camera_view_screen.dart';
 import 'device_form_screen.dart';
+import 'device_tools_screen.dart';
 import 'discovery_screen.dart';
 import 'group_editor_screen.dart';
 import 'mosaic_screen.dart';
@@ -180,11 +181,15 @@ class _LiveScreenState extends State<LiveScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Editar equipo'),
+              leading: const Icon(Icons.build_outlined),
+              title: const Text('Ficha del equipo'),
+              subtitle: const Text(
+                'Información, herramientas y editar',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _pushPaused(DeviceFormScreen(store: widget.store, device: camera.device));
+                _pushPaused(DeviceToolsScreen(store: widget.store, device: camera.device));
               },
             ),
             const SizedBox(height: 8),

@@ -345,17 +345,25 @@ void main() {
         await captura('equipos');
       });
 
-      await paso('formulario de un equipo', () async {
+      await paso('menú de un equipo', () async {
+        await volverAlCliente(pestana: 'Equipos');
+        if (await tocar(find.byTooltip('Opciones del equipo'), nota: 'menú ⋮ del equipo')) {
+          await captura('equipo-menu');
+          await atras();
+        }
+      });
+
+      await paso('ficha de un equipo', () async {
         await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.text('NVR Mesón'), nota: 'equipo NVR')) {
-          await captura('equipo-formulario');
+          await espera(4000);
+          await captura('ficha-equipo');
           await bajar();
-          await captura('equipo-formulario-abajo');
-          if (await tocar(find.text('Herramientas del equipo'))) {
-            await espera(4000);
-            await captura('herramientas');
+          await captura('ficha-equipo-abajo');
+          if (await tocar(find.text('Editar datos').first, nota: 'Editar datos')) {
+            await captura('equipo-formulario');
             await bajar();
-            await captura('herramientas-abajo');
+            await captura('equipo-formulario-abajo');
             await atras();
           }
           await atras();

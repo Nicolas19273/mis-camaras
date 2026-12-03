@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/device.dart';
-import '../recording/recording.dart';
 import '../recording/recording_api.dart';
 import '../recording/recording_monitor.dart';
 import '../services/app_store.dart';
@@ -9,7 +8,9 @@ import '../theme.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/network_sheet.dart';
+import '../widgets/rec_status.dart';
 import 'device_form_screen.dart';
+import 'device_tools_screen.dart';
 import 'discovery_screen.dart';
 import 'groups_tab.dart';
 import 'health_screen.dart';
@@ -116,38 +117,84 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
         MaterialPageRoute<void>(builder: (_) => RecordingScreen(store: store, device: d)),
       );
 
-  /// Botón con el estado de grabación del equipo (rojo = grabando).
-  Widget _recButton(Device d) {
-    final monitor = RecordingMonitor.instance;
-    return ListenableBuilder(
-      listenable: monitor,
-      builder: (context, child) {
-        final states = [for (var ch = 1; ch <= d.channels; ch++) monitor.stateOf(d, ch)];
-        final Color color;
-        final String tip;
-        if (states.contains(RecState.problem)) {
-          color = AppColors.connecting;
-          tip = 'Grabación: hay un problema';
-        } else if (states.contains(RecState.recording)) {
-          color = AppColors.danger;
-          tip = 'Grabación: grabando';
-        } else {
-          color = AppColors.textMuted;
-          tip = 'Grabación';
-        }
-        return IconButton(
-          tooltip: tip,
-          icon: Icon(Icons.fiber_manual_record, color: color),
-          onPressed: () => _openRecording(d),
-        );
-      },
-    );
-  }
-
   Future<void> _edit(BuildContext context, [Device? device]) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DeviceFormScreen(store: store, device: device),
+      ),
+    );
+  }
+
+  /// Tocar un equipo abre su ficha (información, grabación y herramientas).
+  Future<void> _openFicha(BuildContext context, Device device) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => DeviceToolsScreen(store: store, device: device)),
+    );
+  }
+
+  /// Menú «⋮» de cada equipo: lo que antes eran íconos sueltos (y el basurero a la vista).
+  Widget _deviceMenu(BuildContext context, Device d) {
+    return PopupMenuButton<String>(
+      tooltip: 'Opciones del equipo',
+      icon: const Icon(Icons.more_vert, color: AppColors.textMuted),
+      onSelected: (v) => switch (v) {
+        'ficha' => _openFicha(context, d),
+        'editar' => _edit(context, d),
+        'grabacion' => _openRecording(d),
+        'eliminar' => _confirmDelete(context, d),
+        _ => null,
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'ficha',
+          child: ListTile(leading: Icon(Icons.build_outlined), title: Text('Ficha y herramientas'), contentPadding: EdgeInsets.zero),
+        ),
+        const PopupMenuItem(
+          value: 'editar',
+          child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Editar datos'), contentPadding: EdgeInsets.zero),
+        ),
+        if (RecordingApi.supports(d))
+          const PopupMenuItem(
+            value: 'grabacion',
+            child: ListTile(leading: Icon(Icons.fiber_manual_record_outlined), title: Text('Grabación'), contentPadding: EdgeInsets.zero),
+          ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'eliminar',
+          child: ListTile(
+            leading: Icon(Icons.delete_outline, color: AppColors.danger),
+            title: Text('Eliminar de la app', style: TextStyle(color: AppColors.danger)),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Accesos con nombre (antes eran solo íconos arriba, difíciles de adivinar).
+  Widget _quickActions(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 2, 0, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _discover(context),
+              icon: const Icon(Icons.wifi_find, size: 18),
+              label: const Text('Buscar en la red'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => HealthScreen(store: store)),
+              ),
+              icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+              label: const Text('Chequeo general'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -208,28 +255,37 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-          leading: BrandBadge(brand: d.brand, size: 40),
-          title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(
-            '${d.brand.label} · $channels\n${d.host}${tags.isEmpty ? '' : ' · ${tags.join(' · ')}'}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.textMuted, height: 1.35),
-          ),
-          isThreeLine: true,
-          onTap: () => _edit(context, d),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (RecordingApi.supports(d)) _recButton(d),
-              IconButton(
-                tooltip: 'Eliminar',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _confirmDelete(context, d),
-              ),
-            ],
+        child: InkWell(
+          onTap: () => _openFicha(context, d),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 2, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BrandBadge(brand: d.brand, size: 40),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${d.brand.label} · $channels\n${d.host}${tags.isEmpty ? '' : ' · ${tags.join(' · ')}'}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppColors.textMuted, height: 1.35),
+                      ),
+                      if (RecordingApi.supports(d)) ...[
+                        const SizedBox(height: 8),
+                        RecStatusChip(device: d, compact: true, onTap: () => _openRecording(d)),
+                      ],
+                    ],
+                  ),
+                ),
+                _deviceMenu(context, d),
+              ],
+            ),
           ),
         ),
       ),
@@ -467,18 +523,6 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
                   icon: const Icon(Icons.checklist_rtl),
                   onPressed: _startSelecting,
                 ),
-              IconButton(
-                tooltip: 'Chequeo general',
-                icon: const Icon(Icons.health_and_safety_outlined),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => HealthScreen(store: store)),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Buscar en mi red',
-                icon: const Icon(Icons.wifi_find),
-                onPressed: () => _discover(context),
-              ),
               const SizedBox(width: 4),
             ],
             bottom: TabBar(
@@ -536,6 +580,7 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
                       children: [
+                        _quickActions(context),
                         for (final brand in store.brands) ...[
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
@@ -575,13 +620,14 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           NetworkBar(store: store),
+                          _quickActions(context),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 0, 0, 6),
                             child: Row(
                               children: [
                                 const Expanded(
                                   child: Text(
-                                    'Mantén presionado y arrastra para ordenar el mosaico.',
+                                    'Toca un equipo para ver su ficha. Mantén presionado y arrastra para ordenar el mosaico.',
                                     style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                                   ),
                                 ),

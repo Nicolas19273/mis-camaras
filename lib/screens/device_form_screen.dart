@@ -12,7 +12,7 @@ import 'device_tools_screen.dart';
 
 /// Formulario para agregar o editar un equipo.
 class DeviceFormScreen extends StatefulWidget {
-  const DeviceFormScreen({super.key, required this.store, this.device, this.template});
+  const DeviceFormScreen({super.key, required this.store, this.device, this.template, this.showTools = true});
 
   final AppStore store;
 
@@ -21,6 +21,9 @@ class DeviceFormScreen extends StatefulWidget {
 
   /// Datos para rellenar un equipo nuevo (por ejemplo, encontrado en la red).
   final Device? template;
+
+  /// false cuando se abre desde la ficha del equipo (que ya tiene las herramientas).
+  final bool showTools;
 
   @override
   State<DeviceFormScreen> createState() => _DeviceFormScreenState();
@@ -452,7 +455,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
                 ),
               ],
             ),
-            if (_isEdit) ...[
+            if (_isEdit && widget.showTools) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: _saving ? null : _openTools,
