@@ -372,7 +372,7 @@ void main() {
 
       await paso('chequeo general', () async {
         await volverAlCliente(pestana: 'Equipos');
-        if (await tocar(find.byTooltip('Chequeo general'))) {
+        if (await tocar(find.text('Chequeo general'), nota: 'Chequeo general')) {
           await espera(6000);
           await captura('chequeo-general');
           await atras();
@@ -381,7 +381,7 @@ void main() {
 
       await paso('buscar en mi red', () async {
         await volverAlCliente(pestana: 'Equipos');
-        if (await tocar(find.byTooltip('Buscar en mi red'))) {
+        if (await tocar(find.text('Buscar en la red'), nota: 'Buscar en la red')) {
           await espera(6000);
           await captura('buscar-en-red');
           await atras();

@@ -325,7 +325,7 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
             ),
             const SectionLabel('Grabación'),
             _ToolTile(
-              icon: Icons.fiber_manual_record,
+              icon: Icons.album_outlined,
               title: 'Grabación',
               subtitle: RecordingApi.supports(device)
                   ? 'Disco o tarjeta SD, grabar siempre o con movimiento, y ver si está grabando'

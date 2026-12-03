@@ -77,6 +77,12 @@ jobs:
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           cp -r ../branding/android/res/. android/app/src/main/res/
 
+      - name: Revisar código y pruebas
+        working-directory: app
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
       - name: Agregar la prueba de capturas
         working-directory: app
         run: |
