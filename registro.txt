@@ -1,0 +1,44 @@
+I/flutter ( 6654): [capturas] --- lista de clientes
+I/flutter ( 6654): [capturas] captura: 01-clientes
+I/flutter ( 6654): [capturas] --- nuevo cliente
+I/flutter ( 6654): [capturas] ERROR UI: ListTile background color or ink splashes may be invisible.
+I/flutter ( 6654): [capturas] captura: 02-nuevo-cliente
+I/flutter ( 6654): [capturas] captura: 03-nuevo-cliente-abajo
+I/flutter ( 6654): [capturas] --- ajustes
+I/flutter ( 6654): [capturas] captura: 04-ajustes
+I/flutter ( 6654): [capturas] captura: 05-ajustes-abajo
+I/flutter ( 6654): [capturas] --- entrar al cliente
+I/flutter ( 6654): [capturas] captura: 06-aviso-red
+I/flutter ( 6654): [capturas] captura: 07-en-vivo
+I/flutter ( 6654): [capturas] --- menú de una cámara (toque largo)
+I/flutter ( 6654): [capturas] captura: 08-menu-camara
+I/flutter ( 6654): [capturas] captura: 09-pantalla-completa
+I/flutter ( 6654): [capturas] captura: 10-pantalla-completa-controles
+I/flutter ( 6654): [capturas] --- renombrar cámara
+I/flutter ( 6654): [capturas] captura: 11-renombrar
+I/flutter ( 6654): [capturas] --- mosaico a pantalla completa
+I/flutter ( 6654): [capturas] captura: 12-mosaico-completo
+I/flutter ( 6654): [capturas] --- grabación (desde el menú de la cámara)
+I/flutter ( 6654): [capturas] no encontré: Found 0 widgets with text "Grabación": []
+I/flutter ( 6654): [capturas] --- reparar conexión con el NVR
+I/flutter ( 6654): [capturas] captura: 13-reparar-nvr
+I/flutter ( 6654): [capturas] captura: 14-reparar-nvr-abajo
+I/flutter ( 6654): [capturas] --- pestaña Equipos
+I/flutter ( 6654): [capturas] captura: 15-equipos
+I/flutter ( 6654): [capturas] --- menú de un equipo
+I/flutter ( 6654): [capturas] captura: 16-equipo-menu
+I/flutter ( 6654): [capturas] --- ficha de un equipo
+I/flutter ( 6654): [capturas] captura: 17-ficha-equipo
+I/flutter ( 6654): [capturas] captura: 18-ficha-equipo-abajo
+I/flutter ( 6654): [capturas] captura: 19-equipo-formulario
+I/flutter ( 6654): [capturas] captura: 20-equipo-formulario-abajo
+I/flutter ( 6654): [capturas] --- chequeo general
+I/flutter ( 6654): [capturas] captura: 21-chequeo-general
+I/flutter ( 6654): [capturas] --- buscar en mi red
+I/flutter ( 6654): [capturas] captura: 22-buscar-en-red
+I/flutter ( 6654): [capturas] --- grupos
+I/flutter ( 6654): [capturas] captura: 23-grupos
+I/flutter ( 6654): [capturas] --- pestaña Inicio
+I/flutter ( 6654): [capturas] captura: 24-cliente
+I/flutter ( 6654): [capturas] captura: 25-cliente-abajo
+I/flutter ( 6654): [capturas] captura: 26-cliente-final

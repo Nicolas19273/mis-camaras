@@ -1,0 +1,80 @@
+I/flutter ( 6654): {rect: {top: 0, left: 0, width: 1280, height: 720}, wid: 14282, handle: 135971222305120, id: 11}
+E/EGL_emulation( 6654): tid 7077: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+E/EGL_emulation( 6654): tid 7078: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+I/VideoOutputManager( 6654): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 135971222578032 1280 720
+I/VideoOutput( 6654): onSurfaceAvailable
+I/VideoOutput( 6654): newGlobalRef: object = Surface(name=null)/@0x7ae7fa5
+I/flutter ( 6654): VideoOutput.Resize
+I/flutter ( 6654): {rect: {top: 0, left: 0, width: 1280, height: 720}, wid: 13962, handle: 135971222578032, id: 9}
+E/EGL_emulation( 6654): tid 7079: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+E/EGL_emulation( 6654): tid 7080: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+I/VideoOutputManager( 6654): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 135971222637824 1280 720
+I/VideoOutput( 6654): onSurfaceAvailable
+I/VideoOutput( 6654): newGlobalRef: object = Surface(name=null)/@0x3a1b32b
+I/flutter ( 6654): VideoOutput.Resize
+I/flutter ( 6654): {rect: {top: 0, left: 0, width: 1280, height: 720}, wid: 13866, handle: 135971222637824, id: 10}
+E/EGL_emulation( 6654): tid 7081: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+E/EGL_emulation( 6654): tid 7082: eglCreateContext(1755): error 0x3004 (EGL_BAD_ATTRIBUTE)
+D/EGL_emulation( 6654): app_time_stats: avg=120.58ms min=99.75ms max=172.79ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=117.52ms min=104.30ms max=126.49ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=115.66ms min=98.06ms max=122.19ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=117.41ms min=114.81ms max=119.34ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=116.68ms min=112.54ms max=121.75ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=116.33ms min=110.67ms max=120.20ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=116.06ms min=111.01ms max=119.41ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=116.76ms min=111.41ms max=123.88ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=95.14ms min=28.52ms max=122.68ms count=11
+D/EGL_emulation( 6654): app_time_stats: avg=116.40ms min=109.20ms max=123.96ms count=9
+D/EGL_emulation( 6654): app_time_stats: avg=15484.12ms min=15484.12ms max=15484.12ms count=1
+D/EGL_emulation( 6654): app_time_stats: avg=105.12ms min=26.39ms max=264.49ms count=10
+D/EGL_emulation( 6654): app_time_stats: avg=1504.63ms min=1504.63ms max=1504.63ms count=1
+D/EGL_emulation( 6654): app_time_stats: avg=133.39ms min=112.42ms max=251.37ms count=8
+D/EGL_emulation( 6654): app_time_stats: avg=93.86ms min=23.51ms max=122.28ms count=11
+D/EGL_emulation( 6654): app_time_stats: avg=1513.25ms min=1513.25ms max=1513.25ms count=1
+I/flutter ( 6654): [capturas] --- lista de clientes
+I/flutter ( 6654): [capturas] captura: 01-clientes
+I/flutter ( 6654): [capturas] --- nuevo cliente
+I/flutter ( 6654): [capturas] ERROR UI: ListTile background color or ink splashes may be invisible.
+I/flutter ( 6654): [capturas] captura: 02-nuevo-cliente
+I/flutter ( 6654): [capturas] captura: 03-nuevo-cliente-abajo
+I/flutter ( 6654): [capturas] --- ajustes
+I/flutter ( 6654): [capturas] captura: 04-ajustes
+I/flutter ( 6654): [capturas] captura: 05-ajustes-abajo
+I/flutter ( 6654): [capturas] --- entrar al cliente
+I/flutter ( 6654): [capturas] captura: 06-aviso-red
+I/flutter ( 6654): [capturas] captura: 07-en-vivo
+I/flutter ( 6654): [capturas] --- menú de una cámara (toque largo)
+I/flutter ( 6654): [capturas] captura: 08-menu-camara
+I/flutter ( 6654): [capturas] captura: 09-pantalla-completa
+I/flutter ( 6654): [capturas] captura: 10-pantalla-completa-controles
+I/flutter ( 6654): [capturas] --- renombrar cámara
+I/flutter ( 6654): [capturas] captura: 11-renombrar
+I/flutter ( 6654): [capturas] --- mosaico a pantalla completa
+I/flutter ( 6654): [capturas] captura: 12-mosaico-completo
+I/flutter ( 6654): [capturas] --- grabación (desde el menú de la cámara)
+I/flutter ( 6654): [capturas] no encontré: Found 0 widgets with text "Grabación": []
+I/flutter ( 6654): [capturas] --- reparar conexión con el NVR
+I/flutter ( 6654): [capturas] captura: 13-reparar-nvr
+I/flutter ( 6654): [capturas] captura: 14-reparar-nvr-abajo
+I/flutter ( 6654): [capturas] --- pestaña Equipos
+I/flutter ( 6654): [capturas] captura: 15-equipos
+I/flutter ( 6654): [capturas] --- menú de un equipo
+I/flutter ( 6654): [capturas] captura: 16-equipo-menu
+I/flutter ( 6654): [capturas] --- ficha de un equipo
+I/flutter ( 6654): [capturas] captura: 17-ficha-equipo
+I/flutter ( 6654): [capturas] captura: 18-ficha-equipo-abajo
+I/flutter ( 6654): [capturas] captura: 19-equipo-formulario
+I/flutter ( 6654): [capturas] captura: 20-equipo-formulario-abajo
+I/flutter ( 6654): [capturas] --- chequeo general
+I/flutter ( 6654): [capturas] captura: 21-chequeo-general
+I/flutter ( 6654): [capturas] --- buscar en mi red
+I/flutter ( 6654): [capturas] captura: 22-buscar-en-red
+I/flutter ( 6654): [capturas] --- grupos
+I/flutter ( 6654): [capturas] captura: 23-grupos
+I/flutter ( 6654): [capturas] --- pestaña Inicio
+I/flutter ( 6654): [capturas] captura: 24-cliente
+I/flutter ( 6654): [capturas] captura: 25-cliente-abajo
+I/flutter ( 6654): [capturas] captura: 26-cliente-final
+I/flutter ( 6654): 02:26 +1: (tearDownAll)
+I/flutter ( 6654): 02:26 +2: All tests passed!
+All tests passed.

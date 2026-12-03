@@ -1,0 +1,192 @@
+2026/12/03 10:37:58 INF MediaMTX v1.9.3
+2026/12/03 10:37:58 INF configuration loaded from /home/runner/work/mis-camaras/mis-camaras/capturas/mediamtx.yml
+2026/12/03 10:37:58 INF [RTSP] listener opened on :8554 (TCP), :8000 (UDP/RTP), :8001 (UDP/RTCP)
+2026/12/03 10:38:00 INF [RTSP] [conn 127.0.0.1:52196] opened
+2026/12/03 10:38:00 INF [RTSP] [session 176128af] created by 127.0.0.1:52196
+2026/12/03 10:38:00 INF [RTSP] [session 176128af] is publishing to path 'fuente', 1 track (H264)
+2026/12/03 10:38:05 INF [RTSP] [conn 127.0.0.1:52204] opened
+2026/12/03 10:38:05 INF [path Streaming/Channels/102] [RTSP source] started on demand
+2026/12/03 10:38:05 INF [RTSP] [conn 127.0.0.1:52214] opened
+2026/12/03 10:38:05 INF [RTSP] [session 8543af22] created by 127.0.0.1:52214
+2026/12/03 10:38:05 INF [path Streaming/Channels/102] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:38:05 INF [RTSP] [session 8543af22] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:38:05 INF [RTSP] [session 10f0ef37] created by 127.0.0.1:52204
+2026/12/03 10:38:05 INF [RTSP] [session 10f0ef37] is reading from path 'Streaming/Channels/102', with TCP, 1 track (H264)
+2026/12/03 10:38:07 INF [RTSP] [session 10f0ef37] destroyed: torn down by 127.0.0.1:52204
+2026/12/03 10:38:07 INF [RTSP] [conn 127.0.0.1:52204] closed: EOF
+2026/12/03 10:38:17 INF [path Streaming/Channels/102] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:38:17 INF [RTSP] [session 8543af22] destroyed: torn down by 127.0.0.1:52214
+2026/12/03 10:38:17 INF [RTSP] [conn 127.0.0.1:52214] closed: EOF
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48516] opened
+2026/12/03 10:46:06 INF [path Streaming/Channels/102] [RTSP source] started on demand
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48520] opened
+2026/12/03 10:46:06 INF [RTSP] [session ec7db14e] created by 127.0.0.1:48520
+2026/12/03 10:46:06 INF [path Streaming/Channels/102] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session ec7db14e] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48536] opened
+2026/12/03 10:46:06 INF [RTSP] [session 02b9e31a] created by 127.0.0.1:48516
+2026/12/03 10:46:06 INF [RTSP] [session 02b9e31a] is reading from path 'Streaming/Channels/102', with TCP, 1 track (H264)
+2026/12/03 10:46:06 INF [path Streaming/Channels/202] [RTSP source] started on demand
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48538] opened
+2026/12/03 10:46:06 INF [RTSP] [session 88c91314] created by 127.0.0.1:48538
+2026/12/03 10:46:06 INF [path Streaming/Channels/202] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session 88c91314] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session b7855b18] created by 127.0.0.1:48536
+2026/12/03 10:46:06 INF [RTSP] [session b7855b18] is reading from path 'Streaming/Channels/202', with TCP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48546] opened
+2026/12/03 10:46:06 INF [path Streaming/Channels/302] [RTSP source] started on demand
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48560] opened
+2026/12/03 10:46:06 INF [RTSP] [session 9f8daed0] created by 127.0.0.1:48560
+2026/12/03 10:46:06 INF [path Streaming/Channels/302] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session 9f8daed0] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session 86ca8d9a] created by 127.0.0.1:48546
+2026/12/03 10:46:06 INF [RTSP] [session 86ca8d9a] is reading from path 'Streaming/Channels/302', with TCP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48574] opened
+2026/12/03 10:46:06 INF [path Streaming/Channels/402] [RTSP source] started on demand
+2026/12/03 10:46:06 INF [RTSP] [conn 127.0.0.1:48576] opened
+2026/12/03 10:46:06 INF [RTSP] [session a149d1be] created by 127.0.0.1:48576
+2026/12/03 10:46:06 INF [path Streaming/Channels/402] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session a149d1be] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:06 INF [RTSP] [session 83323bb3] created by 127.0.0.1:48574
+2026/12/03 10:46:06 INF [RTSP] [session 83323bb3] is reading from path 'Streaming/Channels/402', with TCP, 1 track (H264)
+2026/12/03 10:46:10 INF [RTSP] [conn 127.0.0.1:48516] closed: EOF
+2026/12/03 10:46:10 INF [RTSP] [session 02b9e31a] destroyed: not in use
+2026/12/03 10:46:10 INF [RTSP] [conn 127.0.0.1:48574] closed: EOF
+2026/12/03 10:46:10 INF [RTSP] [session 83323bb3] destroyed: not in use
+2026/12/03 10:46:10 INF [RTSP] [conn 127.0.0.1:48536] closed: EOF
+2026/12/03 10:46:10 INF [RTSP] [session b7855b18] destroyed: not in use
+2026/12/03 10:46:10 INF [RTSP] [conn 127.0.0.1:48546] closed: EOF
+2026/12/03 10:46:10 INF [RTSP] [session 86ca8d9a] destroyed: not in use
+2026/12/03 10:46:20 INF [path Streaming/Channels/102] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:20 INF [RTSP] [session ec7db14e] destroyed: torn down by 127.0.0.1:48520
+2026/12/03 10:46:20 INF [RTSP] [conn 127.0.0.1:48520] closed: EOF
+2026/12/03 10:46:20 INF [path Streaming/Channels/402] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:20 INF [RTSP] [session a149d1be] destroyed: torn down by 127.0.0.1:48576
+2026/12/03 10:46:20 INF [RTSP] [conn 127.0.0.1:48576] closed: EOF
+2026/12/03 10:46:20 INF [path Streaming/Channels/202] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:20 INF [RTSP] [session 88c91314] destroyed: torn down by 127.0.0.1:48538
+2026/12/03 10:46:20 INF [RTSP] [conn 127.0.0.1:48538] closed: EOF
+2026/12/03 10:46:20 INF [path Streaming/Channels/302] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:20 INF [RTSP] [session 9f8daed0] destroyed: torn down by 127.0.0.1:48560
+2026/12/03 10:46:20 INF [RTSP] [conn 127.0.0.1:48560] closed: EOF
+2026/12/03 10:46:23 INF [RTSP] [conn 127.0.0.1:46918] opened
+2026/12/03 10:46:23 INF [RTSP] [conn 127.0.0.1:46922] opened
+2026/12/03 10:46:23 INF [path Streaming/Channels/101] [RTSP source] started on demand
+2026/12/03 10:46:23 INF [RTSP] [conn 127.0.0.1:46936] opened
+2026/12/03 10:46:23 INF [RTSP] [session 828ed021] created by 127.0.0.1:46936
+2026/12/03 10:46:23 INF [path Streaming/Channels/101] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:23 INF [RTSP] [session 828ed021] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:23 INF [path Streaming/Channels/202] [RTSP source] started on demand
+2026/12/03 10:46:23 INF [RTSP] [conn 127.0.0.1:46952] opened
+2026/12/03 10:46:23 INF [RTSP] [session b6206318] created by 127.0.0.1:46952
+2026/12/03 10:46:23 INF [path Streaming/Channels/202] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:23 INF [RTSP] [session b6206318] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:23 INF [RTSP] [session 821adc0e] created by 127.0.0.1:46918
+2026/12/03 10:46:23 INF [RTSP] [session ef406479] created by 127.0.0.1:46922
+2026/12/03 10:46:23 INF [RTSP] [session 821adc0e] is reading from path 'Streaming/Channels/101', with TCP, 1 track (H264)
+2026/12/03 10:46:23 INF [RTSP] [session ef406479] is reading from path 'Streaming/Channels/202', with TCP, 1 track (H264)
+2026/12/03 10:46:26 INF [RTSP] [conn 127.0.0.1:46918] closed: EOF
+2026/12/03 10:46:26 INF [RTSP] [session 821adc0e] destroyed: not in use
+2026/12/03 10:46:26 INF [RTSP] [conn 127.0.0.1:46922] closed: EOF
+2026/12/03 10:46:26 INF [RTSP] [session ef406479] destroyed: not in use
+2026/12/03 10:46:36 INF [path Streaming/Channels/101] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:36 INF [RTSP] [session 828ed021] destroyed: torn down by 127.0.0.1:46936
+2026/12/03 10:46:36 INF [RTSP] [conn 127.0.0.1:46936] closed: EOF
+2026/12/03 10:46:36 INF [path Streaming/Channels/202] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:36 INF [RTSP] [session b6206318] destroyed: torn down by 127.0.0.1:46952
+2026/12/03 10:46:36 INF [RTSP] [conn 127.0.0.1:46952] closed: EOF
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45074] opened
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45062] opened
+2026/12/03 10:46:41 INF [path Streaming/Channels/102] [RTSP source] started on demand
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45088] opened
+2026/12/03 10:46:41 INF [RTSP] [session cbc66da1] created by 127.0.0.1:45088
+2026/12/03 10:46:41 INF [path Streaming/Channels/102] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session cbc66da1] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session fa769eed] created by 127.0.0.1:45074
+2026/12/03 10:46:41 INF [path Streaming/Channels/302] [RTSP source] started on demand
+2026/12/03 10:46:41 INF [RTSP] [session fa769eed] is reading from path 'Streaming/Channels/102', with TCP, 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45100] opened
+2026/12/03 10:46:41 INF [RTSP] [session d135a31c] created by 127.0.0.1:45100
+2026/12/03 10:46:41 INF [path Streaming/Channels/302] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session d135a31c] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session 71ebd644] created by 127.0.0.1:45062
+2026/12/03 10:46:41 INF [RTSP] [session 71ebd644] is reading from path 'Streaming/Channels/302', with TCP, 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45116] opened
+2026/12/03 10:46:41 INF [path Streaming/Channels/402] [RTSP source] started on demand
+2026/12/03 10:46:41 INF [RTSP] [conn 127.0.0.1:45132] opened
+2026/12/03 10:46:41 INF [RTSP] [session 3c7926c8] created by 127.0.0.1:45132
+2026/12/03 10:46:41 INF [path Streaming/Channels/402] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session 3c7926c8] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:46:41 INF [RTSP] [session cef68351] created by 127.0.0.1:45116
+2026/12/03 10:46:41 INF [RTSP] [session cef68351] is reading from path 'Streaming/Channels/402', with TCP, 1 track (H264)
+2026/12/03 10:46:44 INF [RTSP] [conn 127.0.0.1:45116] closed: EOF
+2026/12/03 10:46:44 INF [RTSP] [session cef68351] destroyed: not in use
+2026/12/03 10:46:44 INF [RTSP] [conn 127.0.0.1:45074] closed: EOF
+2026/12/03 10:46:44 INF [RTSP] [session fa769eed] destroyed: not in use
+2026/12/03 10:46:44 INF [RTSP] [conn 127.0.0.1:45062] closed: EOF
+2026/12/03 10:46:44 INF [RTSP] [session 71ebd644] destroyed: not in use
+2026/12/03 10:46:54 INF [path Streaming/Channels/402] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:54 INF [RTSP] [session 3c7926c8] destroyed: torn down by 127.0.0.1:45132
+2026/12/03 10:46:54 INF [RTSP] [conn 127.0.0.1:45132] closed: EOF
+2026/12/03 10:46:54 INF [path Streaming/Channels/102] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:54 INF [RTSP] [session cbc66da1] destroyed: torn down by 127.0.0.1:45088
+2026/12/03 10:46:54 INF [RTSP] [conn 127.0.0.1:45088] closed: EOF
+2026/12/03 10:46:54 INF [path Streaming/Channels/302] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:46:54 INF [RTSP] [session d135a31c] destroyed: torn down by 127.0.0.1:45100
+2026/12/03 10:46:54 INF [RTSP] [conn 127.0.0.1:45100] closed: EOF
+2026/12/03 10:47:36 INF [RTSP] [conn 127.0.0.1:53361] opened
+2026/12/03 10:47:36 INF [RTSP] [conn 127.0.0.1:53361] closed: EOF
+2026/12/03 10:47:36 INF [RTSP] [conn 127.0.0.1:41487] opened
+2026/12/03 10:47:36 INF [RTSP] [conn 127.0.0.1:41487] closed: EOF
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37276] opened
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37280] opened
+2026/12/03 10:47:59 INF [path Streaming/Channels/202] [RTSP source] started on demand
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37296] opened
+2026/12/03 10:47:59 INF [RTSP] [session 24e724cc] created by 127.0.0.1:37296
+2026/12/03 10:47:59 INF [path Streaming/Channels/202] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 24e724cc] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:47:59 INF [path Streaming/Channels/302] [RTSP source] started on demand
+2026/12/03 10:47:59 INF [RTSP] [session 305a0352] created by 127.0.0.1:37276
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37302] opened
+2026/12/03 10:47:59 INF [RTSP] [session cedebc69] created by 127.0.0.1:37302
+2026/12/03 10:47:59 INF [path Streaming/Channels/302] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session cedebc69] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 5a89f9ab] created by 127.0.0.1:37280
+2026/12/03 10:47:59 INF [RTSP] [session 305a0352] is reading from path 'Streaming/Channels/202', with TCP, 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 5a89f9ab] is reading from path 'Streaming/Channels/302', with TCP, 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37306] opened
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37316] opened
+2026/12/03 10:47:59 INF [path Streaming/Channels/402] [RTSP source] started on demand
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37330] opened
+2026/12/03 10:47:59 INF [RTSP] [session 29e4e3ab] created by 127.0.0.1:37330
+2026/12/03 10:47:59 INF [path Streaming/Channels/402] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 29e4e3ab] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 4119a08f] created by 127.0.0.1:37306
+2026/12/03 10:47:59 INF [RTSP] [session 4119a08f] is reading from path 'Streaming/Channels/402', with TCP, 1 track (H264)
+2026/12/03 10:47:59 INF [path Streaming/Channels/102] [RTSP source] started on demand
+2026/12/03 10:47:59 INF [RTSP] [conn 127.0.0.1:37336] opened
+2026/12/03 10:47:59 INF [RTSP] [session d4e4eac3] created by 127.0.0.1:37336
+2026/12/03 10:47:59 INF [path Streaming/Channels/102] [RTSP source] ready: 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session d4e4eac3] is reading from path 'fuente', with UDP, 1 track (H264)
+2026/12/03 10:47:59 INF [RTSP] [session 6ef8ba3a] created by 127.0.0.1:37316
+2026/12/03 10:47:59 INF [RTSP] [session 6ef8ba3a] is reading from path 'Streaming/Channels/102', with TCP, 1 track (H264)
+2026/12/03 10:48:02 INF [RTSP] [conn 127.0.0.1:37280] closed: EOF
+2026/12/03 10:48:02 INF [RTSP] [session 5a89f9ab] destroyed: not in use
+2026/12/03 10:48:02 INF [RTSP] [conn 127.0.0.1:37306] closed: EOF
+2026/12/03 10:48:02 INF [RTSP] [session 4119a08f] destroyed: not in use
+2026/12/03 10:48:02 INF [RTSP] [conn 127.0.0.1:37316] closed: EOF
+2026/12/03 10:48:02 INF [RTSP] [session 6ef8ba3a] destroyed: not in use
+2026/12/03 10:48:02 INF [RTSP] [conn 127.0.0.1:37276] closed: EOF
+2026/12/03 10:48:02 INF [RTSP] [session 305a0352] destroyed: not in use
+2026/12/03 10:48:12 INF [path Streaming/Channels/302] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:48:12 INF [RTSP] [session cedebc69] destroyed: torn down by 127.0.0.1:37302
+2026/12/03 10:48:12 INF [RTSP] [conn 127.0.0.1:37302] closed: EOF
+2026/12/03 10:48:12 INF [path Streaming/Channels/402] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:48:12 INF [RTSP] [session 29e4e3ab] destroyed: torn down by 127.0.0.1:37330
+2026/12/03 10:48:12 INF [RTSP] [conn 127.0.0.1:37330] closed: EOF
+2026/12/03 10:48:12 INF [path Streaming/Channels/102] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:48:12 INF [RTSP] [session d4e4eac3] destroyed: torn down by 127.0.0.1:37336
+2026/12/03 10:48:12 INF [RTSP] [conn 127.0.0.1:37336] closed: EOF
+2026/12/03 10:48:12 INF [path Streaming/Channels/202] [RTSP source] stopped: not needed by anyone
+2026/12/03 10:48:12 INF [RTSP] [session 24e724cc] destroyed: torn down by 127.0.0.1:37296
+2026/12/03 10:48:12 INF [RTSP] [conn 127.0.0.1:37296] closed: EOF
