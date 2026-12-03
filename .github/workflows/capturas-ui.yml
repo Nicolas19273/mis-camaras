@@ -93,6 +93,7 @@ jobs:
           nohup ffmpeg -nostdin -re -f lavfi -i "testsrc2=size=1280x720:rate=15" \
             -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -g 30 -pix_fmt yuv420p \
             -f rtsp rtsp://127.0.0.1:8554/fuente > ffmpeg.log 2>&1 &
+          nohup python3 capturas/isapi_simulado.py 8080 > isapi.log 2>&1 &
           sleep 5
           ffprobe -v error -rtsp_transport tcp -show_entries stream=codec_name,width,height \
             "rtsp://127.0.0.1:8554/Streaming/Channels/102" && echo "Cámara simulada OK"
@@ -126,7 +127,7 @@ jobs:
           [ -d app/capturas ] && cp -n app/capturas/*.png resultado/ 2>/dev/null || true
           grep '\[capturas\]' drive.log > resultado/registro.txt || true
           tail -n 80 drive.log > resultado/final-del-log.txt || true
-          cp mediamtx.log ffmpeg.log resultado/ 2>/dev/null || true
+          cp mediamtx.log isapi.log resultado/; tail -n 30 ffmpeg.log > resultado/ffmpeg.log 2>/dev/null || true
           ls -la resultado
 
       - uses: actions/upload-artifact@v4

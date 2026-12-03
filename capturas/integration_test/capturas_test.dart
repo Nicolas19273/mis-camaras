@@ -129,6 +129,46 @@ void main() {
       }
     }
 
+    final aviso = find.text('Separar las cámaras por red');
+
+    Future<void> cerrarAvisoRed({bool capturar = false}) async {
+      for (var i = 0; i < 40 && aviso.evaluate().isEmpty; i++) {
+        await espera(200);
+      }
+      if (aviso.evaluate().isNotEmpty) {
+        if (capturar) await captura('aviso-red');
+        await tocar(find.text('Ahora no'));
+      }
+    }
+
+    /// Vuelve a la pantalla del cliente (con la barra de pestañas abajo), venga de donde venga.
+    Future<bool> volverAlCliente({String pestana = 'En vivo'}) async {
+      for (var i = 0; i < 4; i++) {
+        if (find.byType(NavigationBar).evaluate().isNotEmpty && find.byType(BottomSheet).evaluate().isEmpty &&
+            find.byType(Dialog).evaluate().isEmpty) {
+          break;
+        }
+        if (find.text('Nuevo cliente').evaluate().isNotEmpty) {
+          await tocar(find.text('Ferretería Los Lagos'), nota: 'cliente demo');
+          await cerrarAvisoRed();
+          await espera(2000);
+          continue;
+        }
+        await atras();
+      }
+      if (find.byType(NavigationBar).evaluate().isEmpty) {
+        registro.add('no pude volver al cliente');
+        await captura('perdido');
+        return false;
+      }
+      final destino = find.descendant(of: find.byType(NavigationBar), matching: find.text(pestana));
+      if (destino.evaluate().isNotEmpty) {
+        await tester.tap(destino.first, warnIfMissed: false);
+        await espera(1500);
+      }
+      return true;
+    }
+
     try {
       carpeta = Directory('${(await getApplicationDocumentsDirectory()).path}/capturas');
       await carpeta.create(recursive: true);
@@ -232,18 +272,13 @@ void main() {
       await paso('entrar al cliente', () async {
         await tocar(find.text('Ferretería Los Lagos'), nota: 'cliente demo');
         // El aviso del WiFi aparece un momento después de entrar.
-        for (var i = 0; i < 40 && find.text('Separar las cámaras por red').evaluate().isEmpty; i++) {
-          await espera(200);
-        }
-        if (find.text('Separar las cámaras por red').evaluate().isNotEmpty) {
-          await captura('aviso-red');
-          await tocar(find.text('Ahora no'));
-        }
+        await cerrarAvisoRed(capturar: true);
         await espera(8000); // que conecte el video
         await captura('en-vivo');
       });
 
       await paso('menú de una cámara (toque largo)', () async {
+        await volverAlCliente(pestana: 'En vivo');
         if (await tocar(find.text('Entrada'), largo: true, nota: 'cámara Entrada')) {
           await captura('menu-camara');
           if (await tocar(find.text('Ver en pantalla completa'))) {
@@ -259,7 +294,17 @@ void main() {
         }
       });
 
+      await paso('renombrar cámara', () async {
+        await volverAlCliente();
+        if (await tocar(find.text('Bodega'), largo: true, nota: 'cámara Bodega')) {
+          if (await tocar(find.text('Renombrar cámara'))) {
+            await captura('renombrar');
+          }
+        }
+      });
+
       await paso('mosaico a pantalla completa', () async {
+        await volverAlCliente(pestana: 'En vivo');
         if (await tocar(find.byTooltip('Mosaico en pantalla completa'))) {
           await espera(5000);
           await captura('mosaico-completo');
@@ -268,6 +313,7 @@ void main() {
       });
 
       await paso('grabación (desde el menú de la cámara)', () async {
+        await volverAlCliente(pestana: 'En vivo');
         if (await tocar(find.text('Entrada'), largo: true, nota: 'cámara Entrada')) {
           if (await tocar(find.text('Grabación'))) {
             await espera(4000);
@@ -280,6 +326,7 @@ void main() {
       });
 
       await paso('reparar conexión con el NVR', () async {
+        await volverAlCliente(pestana: 'En vivo');
         if (await tocar(find.text('Caja'), largo: true, nota: 'cámara Caja')) {
           if (await tocar(find.text('Reparar conexión con el NVR'))) {
             await espera(4000);
@@ -294,12 +341,12 @@ void main() {
       });
 
       await paso('pestaña Equipos', () async {
-        await tocar(find.text('Equipos').last, nota: 'pestaña Equipos');
-        await espera(2000);
+        await volverAlCliente(pestana: 'Equipos');
         await captura('equipos');
       });
 
       await paso('formulario de un equipo', () async {
+        await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.text('NVR Mesón'), nota: 'equipo NVR')) {
           await captura('equipo-formulario');
           await bajar();
@@ -316,6 +363,7 @@ void main() {
       });
 
       await paso('chequeo general', () async {
+        await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.byTooltip('Chequeo general'))) {
           await espera(6000);
           await captura('chequeo-general');
@@ -324,6 +372,7 @@ void main() {
       });
 
       await paso('buscar en mi red', () async {
+        await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.byTooltip('Buscar en mi red'))) {
           await espera(6000);
           await captura('buscar-en-red');
@@ -332,6 +381,7 @@ void main() {
       });
 
       await paso('grupos', () async {
+        await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.textContaining('Grupos'), nota: 'pestaña Grupos')) {
           await captura('grupos');
           await tocar(find.textContaining('Equipos').first);
@@ -339,8 +389,7 @@ void main() {
       });
 
       await paso('pestaña Cliente', () async {
-        await tocar(find.text('Cliente').last, nota: 'pestaña Cliente');
-        await espera(1500);
+        await volverAlCliente(pestana: 'Cliente');
         await captura('cliente');
         await bajar();
         await captura('cliente-abajo');
