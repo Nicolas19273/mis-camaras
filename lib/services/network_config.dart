@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../models/device.dart';
+import '../onvif/onvif_client.dart';
 import 'camera_http.dart';
 import 'discovery.dart';
 
@@ -30,7 +31,8 @@ class NetworkConfigException implements Exception {
   String toString() => message;
 }
 
-/// Lee y cambia la IP de un equipo Hikvision (ISAPI) o Dahua (configManager).
+/// Lee y cambia la IP de un equipo: Hikvision (ISAPI), Dahua (configManager) o,
+/// en las demás marcas, una cámara por ONVIF.
 class NetworkConfig {
   NetworkConfig(this.device) : _http = CameraHttp(device);
 
@@ -41,23 +43,39 @@ class NetworkConfig {
 
   static const _hikPath = '/ISAPI/System/Network/interfaces/1/ipAddress';
 
-  void close() => _http.close();
+  OnvifClient? _ov;
+  OnvifClient get _onvifClient => _ov ??= OnvifClient(device);
+  OnvifNetwork? _onvifNet;
+
+  void close() {
+    _http.close();
+    _ov?.close();
+  }
+
+  /// Hikvision y Dahua siempre; las demás marcas por ONVIF, solo cámaras sueltas
+  /// (en un grabador de otra marca es más seguro hacerlo desde su página web).
+  static bool supports(Device d) => d.brand.hasFullApi || !d.isRecorder;
+
+  /// true si el cambio va por ONVIF (menos probado que Hikvision y Dahua).
+  static bool viaOnvif(Device d) => !d.brand.hasFullApi;
 
   static const unsupportedMessage =
-      'Cambiar la IP desde la app por ahora solo funciona con Hikvision y Dahua. '
-      'En esta marca hazlo desde la página web del equipo.';
+      'En grabadores de esta marca, cambia la IP desde su página web.';
 
   Future<NetSettings> read() async {
-    if (!device.brand.hasFullApi) throw NetworkConfigException(unsupportedMessage);
+    if (!supports(device)) throw NetworkConfigException(unsupportedMessage);
+    if (viaOnvif(device)) return _readOnvif();
     return device.brand == Brand.hikvision ? _readHikvision() : _readDahua();
   }
 
   /// Aplica la configuración. Si la conexión se corta justo después,
   /// se considera aplicada (el equipo ya cambió de IP).
   Future<void> apply(NetSettings s) async {
-    if (!device.brand.hasFullApi) throw NetworkConfigException(unsupportedMessage);
+    if (!supports(device)) throw NetworkConfigException(unsupportedMessage);
     try {
-      if (device.brand == Brand.hikvision) {
+      if (viaOnvif(device)) {
+        await _applyOnvif(s);
+      } else if (device.brand == Brand.hikvision) {
         await _applyHikvision(s);
       } else {
         await _applyDahua(s);
@@ -70,6 +88,43 @@ class NetworkConfig {
       // Igual que arriba.
     } on Exception catch (e) {
       if (!e.toString().contains('Connection')) rethrow;
+    }
+  }
+
+  // --- ONVIF (otras marcas) --------------------------------------------------
+
+  Future<NetSettings> _readOnvif() async {
+    try {
+      final n = await _onvifClient.network();
+      _onvifNet = n;
+      return NetSettings(
+        dhcp: n.dhcp,
+        ip: n.ip,
+        mask: maskFromPrefix(n.prefix),
+        gateway: n.gateway ?? '',
+        mac: n.mac,
+      );
+    } on OnvifException catch (e) {
+      throw NetworkConfigException(e.auth
+          ? 'Usuario o contraseña incorrectos (ONVIF). Para cambiar la IP hace falta un usuario administrador.'
+          : 'La cámara no respondió por ONVIF (${e.message}). Revisa que ONVIF esté activado en su página web.');
+    }
+  }
+
+  Future<void> _applyOnvif(NetSettings s) async {
+    if (_onvifNet == null) await _readOnvif();
+    try {
+      await _onvifClient.setNetwork(
+        _onvifNet!,
+        dhcp: s.dhcp,
+        ip: s.ip,
+        prefix: prefixFromMask(s.mask),
+        gateway: s.gateway,
+      );
+    } on OnvifException catch (e) {
+      throw NetworkConfigException(e.auth
+          ? 'La cámara no dejó cambiar la IP: el usuario no es administrador (ONVIF).'
+          : 'La cámara no aceptó la IP nueva: ${e.message}');
     }
   }
 

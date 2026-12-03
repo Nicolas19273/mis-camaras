@@ -358,10 +358,12 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
             _ToolTile(
               icon: Icons.lan_outlined,
               title: 'Cambiar IP',
-              subtitle: device.brand.hasFullApi
-                  ? 'Con modo seguro, respaldo y rescate automático'
-                  : 'Por ahora solo Hikvision y Dahua. En esta marca, hazlo desde su página web.',
-              onTap: device.brand.hasFullApi ? _openNetwork : null,
+              subtitle: !NetworkConfig.supports(device)
+                  ? 'En grabadores de esta marca, hazlo desde su página web.'
+                  : NetworkConfig.viaOnvif(device)
+                      ? 'Por ONVIF, con modo seguro y respaldo. Pruébalo primero en una cámara a mano.'
+                      : 'Con modo seguro, respaldo y rescate automático',
+              onTap: NetworkConfig.supports(device) ? _openNetwork : null,
             ),
             const SizedBox(height: 8),
             _ToolTile(
