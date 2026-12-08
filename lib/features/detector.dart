@@ -35,7 +35,7 @@ class _ModelInfo {
 }
 
 class _Job {
-  const _Job(this.info, this.pixels, this.width, this.height, this.stride, this.bgra);
+  const _Job(this.info, this.pixels, this.width, this.height, this.stride, this.bgra, this.fast);
 
   final _ModelInfo info;
   final Uint8List pixels;
@@ -43,6 +43,9 @@ class _Job {
   final int height;
   final int stride;
   final bool bgra;
+
+  /// Solo el cuadro entero (para seguir en vivo, más rápido).
+  final bool fast;
 }
 
 Object _zeros(List<int> shape) =>
@@ -63,7 +66,7 @@ List<List<double>> _rows4(Object o) {
 List<Detection> _infer(_Job j) {
   final interp = Interpreter.fromAddress(j.info.address, allocated: true);
   final all = <Detection>[];
-  for (final crop in cropsFor(j.width, j.height)) {
+  for (final crop in cropsFor(j.width, j.height, fast: j.fast)) {
     final rgb = cropToRgb(j.pixels, j.width, j.height, j.stride, crop, j.info.inW, j.info.inH, bgra: j.bgra);
     final Object input = j.info.floatInput ? rgbToFloat(rgb).buffer.asUint8List() : rgb;
     final outputs = <int, Object>{for (var i = 0; i < j.info.outShapes.length; i++) i: _zeros(j.info.outShapes[i])};
@@ -183,10 +186,10 @@ class Detector {
   }
 
   /// Pixeles de 4 bytes (RGBA, o BGRA del reproductor).
-  Future<List<Detection>?> detectPixels(Uint8List px, int width, int height, {int? stride, bool bgra = false}) async {
+  Future<List<Detection>?> detectPixels(Uint8List px, int width, int height, {int? stride, bool bgra = false, bool fast = false}) async {
     final info = _info;
     if (info == null || _interp == null) return null;
-    final job = _Job(info, px, width, height, stride ?? width * 4, bgra);
+    final job = _Job(info, px, width, height, stride ?? width * 4, bgra, fast);
     final done = Completer<List<Detection>?>();
     final t0 = DateTime.now();
     if (kDebugMode) debugPrint('[detector] en fila ${width}x$height');
@@ -227,7 +230,8 @@ class FindingStore {
 
   Future<File> _file() async {
     final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/detecciones_v1.json');
+    // v2: modelo más preciso y animales sin especie (lo anterior se vuelve a revisar).
+    return File('${dir.path}/detecciones_v2.json');
   }
 
   Future<void> load() => _loading ??= _load();

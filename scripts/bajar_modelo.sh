@@ -6,7 +6,10 @@ set -euo pipefail
 mkdir -p assets/models
 MODELO=assets/models/detector.tflite
 # Modelo con el paso final incluido (entrega cajas, clases, puntajes y cantidad).
+# Lite2 (448 px) reconoce bastante mejor que Lite0; Lite0 queda de respaldo.
 for url in \
+  "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite2_detection_metadata_1.tflite" \
+  "https://tfhub.dev/tensorflow/lite-model/efficientdet/lite2/detection/metadata/1?lite-format=tflite" \
   "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite" \
   "https://tfhub.dev/tensorflow/lite-model/efficientdet/lite0/detection/metadata/1?lite-format=tflite"; do
   if curl -fsSL --retry 3 -o "$MODELO" "$url" && [ "$(stat -c %s "$MODELO")" -gt 1000000 ]; then

@@ -11,9 +11,19 @@ void main() {
       expect(kindOfLabel(' Cat '), DetKind.animal);
       expect(kindOfLabel('car'), isNull);
       expect(kindOfLabel('???'), isNull);
-      expect(spanishLabel('dog'), 'Perro');
+      // Los exóticos se descartan (en la práctica son plantas o sombras).
+      expect(kindOfLabel('giraffe'), isNull);
+      expect(kindOfLabel('zebra'), isNull);
+      expect(kindOfLabel('elephant'), isNull);
+      // Sin especie: el modelo confunde perro con gato, vaca u oso.
+      expect(spanishLabel('dog'), 'Animal');
+      expect(spanishLabel('cow'), 'Animal');
+      expect(spanishLabel('bear'), 'Animal');
       expect(countLabel('Persona', 1), '1 persona');
-      expect(countLabel('Perro', 3), '3 perros');
+      expect(countLabel('Animal', 1), '1 animal');
+      expect(countLabel('Animal', 3), '3 animales');
+      expect(minScoreFor('bird'), greaterThan(minScoreFor('dog')));
+      expect(minScoreFor('giraffe'), greaterThan(1));
       // Lista COCO de respaldo: índices como los del modelo.
       expect(cocoLabels[0], 'person');
       expect(cocoLabels[16], 'cat');
@@ -101,13 +111,13 @@ void main() {
       expect(dets[0].box.l, closeTo(0.6, 1e-9));
       expect(dets[0].box.r, closeTo(0.8, 1e-9));
       expect(dets[0].box.t, closeTo(0.1, 1e-9));
-      expect(dets[1].label, 'Perro');
+      expect(dets[1].label, 'Animal');
     });
 
     test('junta repetidos de recortes que se traslapan', () {
       final a = Detection(kind: DetKind.person, label: 'Persona', score: 0.9, box: const Box(0.40, 0.2, 0.50, 0.6));
       final b = Detection(kind: DetKind.person, label: 'Persona', score: 0.7, box: const Box(0.41, 0.21, 0.50, 0.58));
-      final c = Detection(kind: DetKind.animal, label: 'Perro', score: 0.8, box: const Box(0.40, 0.2, 0.50, 0.6));
+      final c = Detection(kind: DetKind.animal, label: 'Animal', score: 0.8, box: const Box(0.40, 0.2, 0.50, 0.6));
       final d = Detection(kind: DetKind.person, label: 'Persona', score: 0.6, box: const Box(0.7, 0.2, 0.8, 0.6));
       final kept = suppress([b, a, c, d]);
       expect(kept.length, 3);
@@ -161,13 +171,13 @@ void main() {
   group('lo que se vio', () {
     test('describe, cuenta y se guarda', () {
       final f = Finding(items: [
-        Detection(kind: DetKind.animal, label: 'Perro', score: 0.8, box: const Box(0, 0, 0.2, 0.2)),
+        Detection(kind: DetKind.animal, label: 'Animal', score: 0.8, box: const Box(0, 0, 0.2, 0.2)),
         Detection(kind: DetKind.person, label: 'Persona', score: 0.9, box: const Box(0.5, 0.5, 0.6, 0.9)),
         Detection(kind: DetKind.person, label: 'Persona', score: 0.7, box: const Box(0.1, 0.5, 0.2, 0.9)),
       ], aspect: 4 / 3);
       expect(f.persons, 2);
       expect(f.animals, 1);
-      expect(f.describe(), '2 personas · 1 perro');
+      expect(f.describe(), '2 personas · 1 animal');
       final back = Finding.fromJson(f.toJson());
       expect(back.persons, 2);
       expect(back.aspect, closeTo(4 / 3, 0.001));

@@ -118,7 +118,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           } catch (_) {}
           if (raw != null && raw.length >= w * h * 4 && mounted && _tracking) {
             final stride = raw.length ~/ h;
-            final dets = await Detector.instance.detectPixels(raw, w, h, stride: stride, bgra: true);
+            final dets = await Detector.instance.detectPixels(raw, w, h, stride: stride, bgra: true, fast: true);
             if (dets != null && mounted && _tracking) {
               setState(() {
                 _tracks = _tracker.update(dets);

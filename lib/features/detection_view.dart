@@ -129,7 +129,7 @@ class DetectionImage extends StatelessWidget {
   }
 }
 
-/// Pastillas "2 personas · 1 perro".
+/// Pastillas "2 personas · 1 animal".
 class FindingPills extends StatelessWidget {
   const FindingPills({super.key, required this.finding});
 

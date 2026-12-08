@@ -59,7 +59,7 @@ class Detection {
 
   final DetKind kind;
 
-  /// Nombre en español ("Persona", "Perro"...).
+  /// Nombre en español ("Persona" o "Animal").
   final String label;
   final double score;
   final Box box;
@@ -84,17 +84,20 @@ const cocoLabels = [
   'cow', 'elephant', 'bear', 'zebra', 'giraffe',
 ];
 
+/// Animales que se consideran, con la seguridad mínima de cada uno.
+/// No se dice la especie: en cámaras de seguridad el modelo confunde mucho
+/// (un perro sale como gato, vaca u oso), así que todos se muestran como
+/// "Animal". Los exóticos (jirafa, cebra, elefante) se descartan: en la
+/// práctica son plantas, sombras o reflejos.
 const _animals = {
-  'bird': ('Pájaro', 'pájaro', 'pájaros'),
-  'cat': ('Gato', 'gato', 'gatos'),
-  'dog': ('Perro', 'perro', 'perros'),
-  'horse': ('Caballo', 'caballo', 'caballos'),
-  'sheep': ('Oveja', 'oveja', 'ovejas'),
-  'cow': ('Vaca', 'vaca', 'vacas'),
-  'elephant': ('Elefante', 'elefante', 'elefantes'),
-  'bear': ('Oso', 'oso', 'osos'),
-  'zebra': ('Cebra', 'cebra', 'cebras'),
-  'giraffe': ('Jirafa', 'jirafa', 'jirafas'),
+  'dog': 0.50,
+  'cat': 0.50,
+  'bird': 0.62,
+  'horse': 0.55,
+  'sheep': 0.58,
+  'cow': 0.55,
+  // Los perros oscuros suelen salir como "oso".
+  'bear': 0.60,
 };
 
 DetKind? kindOfLabel(String coco) {
@@ -107,23 +110,22 @@ DetKind? kindOfLabel(String coco) {
 String spanishLabel(String coco) {
   final c = coco.trim().toLowerCase();
   if (c == 'person') return 'Persona';
-  return _animals[c]?.$1 ?? coco;
+  if (_animals.containsKey(c)) return 'Animal';
+  return coco;
 }
 
-/// "1 persona", "3 perros"...
+/// "1 persona", "3 animales"...
 String countLabel(String label, int n) {
   if (label == 'Persona') return n == 1 ? '1 persona' : '$n personas';
-  for (final a in _animals.values) {
-    if (a.$1 == label) return n == 1 ? '1 ${a.$2}' : '$n ${a.$3}';
-  }
+  if (label == 'Animal') return n == 1 ? '1 animal' : '$n animales';
   return '$n ${label.toLowerCase()}';
 }
 
-/// Seguridad mínima por clase (los pájaros dan más falsos positivos).
-double minScoreFor(DetKind kind, String label) {
-  if (kind == DetKind.person) return 0.42;
-  if (label == 'Pájaro') return 0.55;
-  return 0.45;
+/// Seguridad mínima según lo que el modelo dijo que era.
+double minScoreFor(String coco) {
+  final c = coco.trim().toLowerCase();
+  if (c == 'person') return 0.45;
+  return _animals[c] ?? 1.1;
 }
 
 // --- Lo que se vio en un movimiento ---------------------------------------------------
@@ -146,7 +148,7 @@ class Finding {
   bool get any => items.isNotEmpty;
   double get weight => items.fold(0.0, (a, d) => a + d.score);
 
-  /// "2 personas · 1 perro".
+  /// "2 personas · 1 animal".
   String describe() {
     final counts = <String, int>{};
     for (final d in items) {
@@ -177,8 +179,9 @@ int bestFrame(List<Finding> frames) {
 
 /// Zonas a revisar: el cuadro entero y, si es ancho, cada mitad (con un poco de
 /// traslape) para no perder personas chicas o lejanas.
-List<Box> cropsFor(int width, int height) {
+List<Box> cropsFor(int width, int height, {bool fast = false}) {
   final crops = <Box>[Box.full];
+  if (fast) return crops;
   if (width >= height * 1.3) {
     crops.add(const Box(0, 0, 0.56, 1));
     crops.add(const Box(0.44, 0, 1, 1));
@@ -281,7 +284,7 @@ List<Detection> decodeDetections({
     final kind = kindOfLabel(labels[c]);
     if (kind == null) continue;
     final label = spanishLabel(labels[c]);
-    if (scores[i] < minScoreFor(kind, label)) continue;
+    if (scores[i] < minScoreFor(labels[c])) continue;
     final bx = boxes[i];
     final local = Box(
       bx[1].clamp(0.0, 1.0),
