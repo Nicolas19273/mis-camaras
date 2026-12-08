@@ -82,7 +82,9 @@ class RelojAnfitrion {
 
 /// Lee el número del cuadro (12 bits dibujados por ffmpeg; ver la prueba-atraso.yml).
 int? leerNumero(Uint8List bgra, int w, int h) {
+  // ignore: parameter_assignments
   final paso = bgra.length ~/ h; // bytes por fila
+  w = paso ~/ 4; // ancho real de la foto (puede no ser el que informa el video)
   var n = 0;
   final y = (h * 0.05 + w * 0.02).round();
   for (var k = 0; k < 12; k++) {
@@ -109,7 +111,7 @@ Future<double?> atrasoReal(Player player, RelojAnfitrion reloj) async {
   if (w == 0 || h == 0) return null;
   try {
     final crudo = await player.screenshot(format: null);
-    if (crudo == null || crudo.length < w * h * 4) return null;
+    if (crudo == null || crudo.length < h * 4 * 16) return null;
     final n = leerNumero(crudo, w, h);
     return n == null ? null : reloj.atrasoDe(n);
   } catch (_) {
@@ -122,6 +124,7 @@ void main() {
 
   testWidgets('atraso del video en vivo', timeout: const Timeout(Duration(minutes: 14)), (tester) async {
     MediaKit.ensureInitialized();
+    LiveTuning.debugLog = (l) => debugPrint('[mpv] $l');
     final reloj = RelojAnfitrion();
     await reloj.sincronizar();
     registrar({'tipo': 'reloj', 'diferencia_s': reloj.diferencia, 'inicio': reloj.inicio, 'largo': reloj.largo});

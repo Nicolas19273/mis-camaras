@@ -367,8 +367,10 @@ class SubStreamFeed {
     if (w == 0 || h == 0) return null;
     try {
       final raw = await s.player.screenshot(format: null);
-      if (raw == null || raw.length < w * h * 4) return null;
-      return (raw, w, h);
+      if (raw == null || raw.length < h * 4 * 16) return null;
+      // La foto puede venir con el ancho guardado y no el que se muestra
+      // (cámaras SD de 704×480 con pixeles no cuadrados): se usa el real.
+      return (raw, raw.length ~/ (h * 4), h);
     } catch (_) {
       return null;
     }

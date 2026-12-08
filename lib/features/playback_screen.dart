@@ -119,9 +119,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           try {
             raw = await _player.screenshot(format: null);
           } catch (_) {}
-          if (raw != null && raw.length >= w * h * 4 && mounted && _tracking) {
+          if (raw != null && raw.length >= h * 4 * 16 && mounted && _tracking) {
+            // Ancho real de la foto (con pixeles no cuadrados no es el que se muestra).
             final stride = raw.length ~/ h;
-            final dets = await Detector.instance.detectPixels(raw, w, h, stride: stride, bgra: true, fast: true);
+            final dets = await Detector.instance.detectPixels(raw, stride ~/ 4, h, stride: stride, bgra: true, fast: true);
             if (dets != null && mounted && _tracking) {
               setState(() {
                 _tracks = _shown(_tracker.update(dets));

@@ -9,6 +9,9 @@ class LiveTuning {
   /// true = como funcionaba hasta la versión 1.1.49 (sin vigilar el atraso).
   /// Solo para comparar en las pruebas automáticas.
   static bool legacy = false;
+
+  /// Para pruebas: recibe cada 2 s el estado interno de cada reproductor.
+  static void Function(String line)? debugLog;
 }
 
 /// Vigila un reproductor en vivo para que no se quede atrás:
@@ -48,6 +51,11 @@ class LagGuard {
   void start() {
     if (_timer != null) return;
     all.add(this);
+    final log = LiveTuning.debugLog;
+    if (log != null) {
+      player.stream.log.listen((l) => log('$name mpv ${l.level} ${l.prefix}: ${l.text.trim()}'));
+      player.stream.error.listen((e) => log('$name error: $e'));
+    }
     _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
   }
 
@@ -81,10 +89,51 @@ class LagGuard {
     } catch (_) {}
   }
 
+  int _busySince = 0;
+
   Future<void> _tick() async {
-    if (_busy) return;
-    if ((player.state.width ?? 0) == 0) return; // todavía sin imagen
+    final log = LiveTuning.debugLog;
+    if (_busy) {
+      final ms = DateTime.now().millisecondsSinceEpoch - _busySince;
+      if (log != null && ms > 2500) log('$name ocupado hace $ms ms');
+      return;
+    }
+    if (log != null && _ticks % 4 == 0) {
+      _busy = true;
+      _busySince = DateTime.now().millisecondsSinceEpoch;
+      try {
+        final parts = <String>['$name w=${player.state.width}'];
+        for (final p in const [
+          'time-pos',
+          'demuxer-cache-duration',
+          'paused-for-cache',
+          'core-idle',
+          'idle-active',
+          'pause',
+          'eof-reached',
+          'vid',
+          'aid',
+          'video-codec',
+          'hwdec-current',
+          'current-vo',
+          'video-params/w',
+          'speed',
+          'cache',
+          'frame-drop-count',
+        ]) {
+          parts.add('$p=${await _get(p)}');
+        }
+        log(parts.join(' '));
+      } finally {
+        _busy = false;
+      }
+    }
+    if ((player.state.width ?? 0) == 0) {
+      _ticks++;
+      return; // todavía sin imagen
+    }
     _busy = true;
+    _busySince = DateTime.now().millisecondsSinceEpoch;
     try {
       final pos = double.tryParse(await _get('time-pos') ?? '');
       if (pos == null) return;

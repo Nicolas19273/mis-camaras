@@ -13,6 +13,9 @@ on:
       segundos:
         description: Segundos mirando la cámara en cada fase
         default: '90'
+      codec:
+        description: Codec del video principal simulado (h264 o hevc; el emulador no muestra hevc)
+        default: 'h264'
   push:
     branches: ['atraso**']
 
@@ -115,12 +118,16 @@ jobs:
             BITS="$BITS,drawbox=x=iw*$X:y=ih*0.05:w=iw*0.04:h=iw*0.04:color=white:t=fill:enable='eq(mod(floor(n/$((1<<k))),2),1)'"
           done
           LARGO=120
+          if [ "${{ github.event.inputs.codec || 'h264' }}" = "hevc" ]; then
+            PRINCIPAL='-c:v libx265 -preset ultrafast -x265-params keyint=20:min-keyint=20:bframes=0:scenecut=0:repeat-headers=1:log-level=error'
+          else
+            PRINCIPAL='-c:v libx264 -preset ultrafast -profile:v main -g 20 -bf 0'
+          fi
           time ffmpeg -nostdin -loglevel error -y \
             -f lavfi -i "testsrc2=size=1920x1080:rate=20" \
             -f lavfi -i "sine=frequency=440:sample_rate=8000" \
             -filter_complex "[0:v]drawbox=x=iw*0.03:y=ih*0.035:w=iw*0.74:h=ih*0.1:color=black:t=fill$BITS,format=yuv420p,split=2[a][b];[b]scale=704:480,fps=15[s]" \
-            -map "[a]" -map 1:a -t $LARGO -c:v libx265 -preset ultrafast -b:v 3M \
-              -x265-params "keyint=20:min-keyint=20:bframes=0:scenecut=0:repeat-headers=1:log-level=error" \
+            -map "[a]" -map 1:a -t $LARGO $PRINCIPAL -b:v 3M \
               -c:a pcm_mulaw -ac 1 principal.nut \
             -map "[s]" -t $LARGO -c:v libx264 -preset ultrafast -profile:v main -g 15 -bf 0 -b:v 768k secundaria.nut
           ls -la principal.nut secundaria.nut
@@ -167,7 +174,9 @@ jobs:
           mkdir -p resultado
           python3 capturas/resumen_atraso.py drive.log resultado || true
           grep '\[atraso\]' drive.log > resultado/atraso-registro.txt || true
-          grep -iE 'mpv|media_kit|hwdec|error|exception' drive.log | tail -n 120 > resultado/medios.txt || true
+          grep -iE 'mpv|media_kit|hwdec|error|exception' drive.log | grep -v EGL_emulation | tail -n 400 > resultado/medios.txt || true
+          grep '\[mpv\]' drive.log > resultado/mpv.txt || true
+          cp drive.log resultado/drive.log || true
           tail -n 80 drive.log > resultado/final-del-log.txt || true
           cp inicio.json mediamtx.log pub-principal.log pub-secundaria.log resultado/ 2>/dev/null || true
           ls -la resultado
