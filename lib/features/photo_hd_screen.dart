@@ -20,7 +20,8 @@ import 'snapshot.dart';
 class PhotoHdScreen extends StatefulWidget {
   const PhotoHdScreen({super.key, required this.store, required this.camera, this.fallback});
 
-  final AppStore store;
+  /// null cuando se abre sin cliente (no se pueden registrar patentes).
+  final AppStore? store;
   final CameraRef camera;
 
   /// Cuadro del video, por si la cámara no entrega su foto HD.
@@ -110,7 +111,7 @@ class _PhotoHdScreenState extends State<PhotoHdScreen> {
       final c = Canvas(rec);
       c.drawImage(img, Offset.zero, Paint());
       c.drawRect(Rect.fromLTWH(0, h - band, w, band), Paint()..color = const Color(0xB3000000));
-      final text = '${widget.camera.label} · ${widget.store.activeProfile?.name ?? ''} · $_stamp';
+      final text = '${widget.camera.label} · ${widget.store?.activeProfile?.name ?? ''} · $_stamp';
       final pb = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: band * 0.45, maxLines: 1, ellipsis: '…'))
         ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w700))
         ..addText(text);
@@ -174,7 +175,8 @@ class _PhotoHdScreenState extends State<PhotoHdScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    final hasClient = widget.store.activeProfile != null;
+    final store = widget.store;
+    final hasClient = store?.activeProfile != null;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -220,12 +222,12 @@ class _PhotoHdScreenState extends State<PhotoHdScreen> {
                           },
                           icon: const Icon(Icons.copy_rounded),
                         ),
-                        if (hasClient)
+                        if (hasClient && store != null)
                           IconButton.filledTonal(
                             tooltip: 'Registrar',
                             onPressed: () async {
                               Navigator.of(ctx).pop();
-                              await registerPlate(context, widget.store, h.plate, widget.camera.label, photo: crops[h.plate]);
+                              await registerPlate(context, store, h.plate, widget.camera.label, photo: crops[h.plate]);
                             },
                             icon: const Icon(Icons.bookmark_add_outlined),
                           ),
