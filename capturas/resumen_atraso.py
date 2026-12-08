@@ -94,7 +94,7 @@ try:
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     ax.legend()
-    ax.set_title("Atraso del video en vivo (emulador, cámara simulada 1080p H.265)")
+    ax.set_title("Atraso del video en vivo (emulador, cámara simulada 1080p, WiFi con trabas)")
     fig.tight_layout()
     fig.savefig(os.path.join(salida, "atraso.png"))
 except Exception as e:  # sin matplotlib: queda la tabla
