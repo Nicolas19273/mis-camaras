@@ -151,7 +151,9 @@ String countLabel(String label, int n) {
 /// en blanco y negro, con infrarrojo) se pide más: ahí se equivoca más.
 double minScoreFor(String coco, {bool night = false}) {
   final c = coco.trim().toLowerCase();
-  if (c == 'person') return night ? 0.58 : 0.45;
+  // Medido con las cámaras de Nicolás: una persona real caminando dio 68–95%;
+  // los falsos (arbusto, poste) nunca pasaron de 56%.
+  if (c == 'person') return night ? 0.62 : 0.55;
   final v = _animals[c] ?? _vehicles[c];
   if (v == null) return 1.1;
   return night ? v + 0.06 : v;
