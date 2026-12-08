@@ -96,6 +96,12 @@ jobs:
           # El plugin del detector compila Java 11 con Kotlin 17: que sea aviso y no error.
           grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties || \
             echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
+          # El detector corre en el procesador: la librería de GPU no se usa (ahorra espacio).
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += setOf("**/libtensorflowlite_gpu_jni.so")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf "\nandroid {\n    packagingOptions {\n        jniLibs {\n            excludes += ['**/libtensorflowlite_gpu_jni.so']\n        }\n    }\n}\n" >> android/app/build.gradle
+          fi
 
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml
@@ -148,6 +154,12 @@ jobs:
           --dart-define=BUILD_NUMBER=${{ github.run_number }}
           --dart-define=VERSION_NAME=${{ env.VERSION_BASE }}.${{ github.run_number }}
           --dart-define=GITHUB_REPO=${{ github.repository }}
+
+      - name: Qué ocupa espacio en el APK
+        working-directory: app
+        run: |
+          ls -la build/app/outputs/flutter-apk/
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | sort -k1 -n -r | head -n 15
 
       # Freno de seguridad: si la firma del APK nuevo no es la misma que la de la
       # última versión publicada, no se publica (la gente no podría actualizar).

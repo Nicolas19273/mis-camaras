@@ -75,9 +75,9 @@ def pista(numero: int) -> str:
 
 def busqueda(cuerpo: str) -> str:
     """Varios movimientos cortos en la última hora (como un NVR con detección)."""
-    # Horas redondeadas a 5 minutos: así la prueba conoce los mismos movimientos.
+    # Horas redondeadas a 30 minutos: así la prueba conoce los mismos movimientos.
     fin = datetime.utcnow() - timedelta(minutes=2)
-    fin = fin.replace(minute=fin.minute - fin.minute % 5, second=0, microsecond=0)
+    fin = fin.replace(minute=fin.minute - fin.minute % 30, second=0, microsecond=0)
     pista_id = "101"
     if "<trackID>" in cuerpo:
         pista_id = cuerpo.split("<trackID>")[1].split("</trackID>")[0]
