@@ -72,6 +72,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     }));
     _open(widget.start);
     _scheduleHide();
+    FindingStore.instance.load().then((_) {
+      _staticSpots = FindingStore.instance.staticSpotsOf('evt:${widget.camera.device.id}#${widget.camera.channel}#');
+    });
     Detector.instance.ready.then((ok) {
       if (!mounted) return;
       setState(() => _detector = ok);
@@ -121,7 +124,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             final dets = await Detector.instance.detectPixels(raw, w, h, stride: stride, bgra: true, fast: true);
             if (dets != null && mounted && _tracking) {
               setState(() {
-                _tracks = _tracker.update(dets);
+                _tracks = _shown(_tracker.update(dets));
                 _videoAspect = w / h;
               });
             }
@@ -134,6 +137,18 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       _loopRunning = false;
     }
   }
+
+  /// Lugares de esta cámara donde siempre aparece algo quieto.
+  List<Detection> _staticSpots = const [];
+
+  /// Solo se marca lo que se mueve (o algo muy seguro) y que no esté en un
+  /// lugar donde siempre aparece algo quieto (ropa colgada, bolsos, autos estacionados).
+  List<TrackedBox> _shown(List<TrackedBox> tracks) => [
+        for (final t in tracks)
+          if ((t.hasMoved || t.score >= 0.85) &&
+              !_staticSpots.any((s) => s.kind == t.kind && s.box.iou(t.box) >= 0.5))
+            t,
+      ];
 
   void _toggleTracking() {
     HapticFeedback.selectionClick();
@@ -451,9 +466,10 @@ class _DayTimeline extends StatelessWidget {
       final headTime = day.add(Duration(seconds: (head * 86400).round()));
       final marks = <(double, Color)>[];
       for (final e in events) {
-        final f = FindingStore.instance.peek(e.key);
-        if (f == null || !f.any) continue;
-        marks.add((_frac(e.start), f.hasPerson ? personColor : animalColor));
+        final f = FindingStore.instance.visible(e.key);
+        final k = f?.primary;
+        if (k == null) continue;
+        marks.add((_frac(e.start), colorOf(k)));
       }
       return GestureDetector(
         behavior: HitTestBehavior.opaque,

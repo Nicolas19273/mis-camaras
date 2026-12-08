@@ -8,9 +8,19 @@ import 'detection.dart';
 
 const personColor = Color(0xFF38BDF8);
 const animalColor = Color(0xFFFF9F43);
+const vehicleColor = Color(0xFFF472B6);
 
-Color colorOf(DetKind k) => k == DetKind.person ? personColor : animalColor;
-IconData iconOf(DetKind k) => k == DetKind.person ? Icons.person_rounded : Icons.pets_rounded;
+Color colorOf(DetKind k) => switch (k) {
+      DetKind.person => personColor,
+      DetKind.animal => animalColor,
+      DetKind.vehicle => vehicleColor,
+    };
+
+IconData iconOf(DetKind k) => switch (k) {
+      DetKind.person => Icons.person_rounded,
+      DetKind.animal => Icons.pets_rounded,
+      DetKind.vehicle => Icons.directions_car_rounded,
+    };
 
 /// Una caja para dibujar.
 class BoxMark {
@@ -142,7 +152,7 @@ class FindingPills extends StatelessWidget {
       final c = counts[d.label];
       counts[d.label] = (d.kind, (c?.$2 ?? 0) + 1);
     }
-    final keys = counts.keys.toList()..sort((a, b) => a == 'Persona' ? -1 : (b == 'Persona' ? 1 : a.compareTo(b)));
+    final keys = counts.keys.toList()..sort(compareLabels);
     return Wrap(
       spacing: 6,
       runSpacing: 6,

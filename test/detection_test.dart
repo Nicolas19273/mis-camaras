@@ -9,7 +9,11 @@ void main() {
       expect(kindOfLabel('person'), DetKind.person);
       expect(kindOfLabel('dog'), DetKind.animal);
       expect(kindOfLabel(' Cat '), DetKind.animal);
-      expect(kindOfLabel('car'), isNull);
+      expect(kindOfLabel('car'), DetKind.vehicle);
+      expect(kindOfLabel('truck'), DetKind.vehicle);
+      expect(spanishLabel('motorcycle'), 'Vehículo');
+      expect(countLabel('Vehículo', 2), '2 vehículos');
+      expect(kindOfLabel('airplane'), isNull);
       expect(kindOfLabel('???'), isNull);
       // Los exóticos se descartan (en la práctica son plantas o sombras).
       expect(kindOfLabel('giraffe'), isNull);
@@ -24,6 +28,8 @@ void main() {
       expect(countLabel('Animal', 3), '3 animales');
       expect(minScoreFor('bird'), greaterThan(minScoreFor('dog')));
       expect(minScoreFor('giraffe'), greaterThan(1));
+      // De noche se pide más.
+      expect(minScoreFor('person', night: true), greaterThan(minScoreFor('person')));
       // Lista COCO de respaldo: índices como los del modelo.
       expect(cocoLabels[0], 'person');
       expect(cocoLabels[16], 'cat');
@@ -94,7 +100,7 @@ void main() {
       final dets = decodeDetections(
         boxes: [
           [0.1, 0.2, 0.9, 0.6], // persona
-          [0.5, 0.5, 0.7, 0.7], // auto (se ignora)
+          [0.5, 0.5, 0.7, 0.7], // auto
           [0.2, 0.1, 0.6, 0.5], // perro con poca seguridad (se ignora)
           [0.0, 0.0, 0.5, 0.5], // perro
         ],
@@ -104,14 +110,15 @@ void main() {
         labels: cocoLabels,
         crop: const Box(0.5, 0, 1, 1),
       );
-      expect(dets.length, 2);
+      expect(dets.length, 3);
       expect(dets[0].kind, DetKind.person);
+      expect(dets[1].label, 'Vehículo');
       expect(dets[0].label, 'Persona');
       // x: 0.5 + 0.2*0.5 = 0.6 ; 0.5 + 0.6*0.5 = 0.8
       expect(dets[0].box.l, closeTo(0.6, 1e-9));
       expect(dets[0].box.r, closeTo(0.8, 1e-9));
       expect(dets[0].box.t, closeTo(0.1, 1e-9));
-      expect(dets[1].label, 'Animal');
+      expect(dets[2].label, 'Animal');
     });
 
     test('junta repetidos de recortes que se traslapan', () {
@@ -199,7 +206,97 @@ void main() {
     });
   });
 
+  group('lo quieto no cuenta', () {
+    Detection p(Box b, {bool? moved, double score = 0.68}) =>
+        Detection(kind: DetKind.person, label: 'Persona', score: score, box: b, moved: moved);
+    const ropa = Box(0.0, 0.1, 0.2, 0.9);
+
+    test('se ve si algo cambió dentro de la caja', () {
+      const w = 40, h = 20;
+      final a = Uint8List(w * h)..fillRange(0, w * h, 80);
+      final b = Uint8List.fromList(a);
+      // Alguien se movió en la mitad derecha.
+      for (var y = 5; y < 15; y++) {
+        for (var x = 25; x < 35; x++) {
+          b[y * w + x] = 200;
+        }
+      }
+      expect(boxMoved(a, b, w, h, const Box(0.6, 0.2, 0.9, 0.8)), isTrue);
+      expect(boxMoved(a, b, w, h, const Box(0.0, 0.2, 0.3, 0.8)), isFalse);
+      // Todo el cuadro cambió (se prendió el infrarrojo): no cuenta como movimiento.
+      final c = Uint8List(w * h)..fillRange(0, w * h, 200);
+      expect(boxMoved(a, c, w, h, const Box(0.0, 0.2, 0.3, 0.8)), isFalse);
+      expect(boxMoved(a, Uint8List(3), w, h, ropa), isNull);
+    });
+
+    test('se esconde lo que no se movió entre los dos cuadros', () {
+      final f = Finding(items: [p(ropa, moved: false), p(const Box(0.5, 0.2, 0.6, 0.8), moved: true)]);
+      final v = visibleFinding(f, const []);
+      expect(v.persons, 1);
+      expect(v.items.single.moved, isTrue);
+      // Muy seguro: se muestra aunque no se haya movido.
+      expect(visibleFinding(Finding(items: [p(ropa, moved: false, score: 0.9)]), const []).persons, 1);
+    });
+
+    test('se esconde lo que se repite quieto en la misma cámara', () {
+      final f = Finding(items: [p(ropa)]);
+      final otros = [
+        Finding(items: [p(const Box(0.01, 0.1, 0.2, 0.88))]),
+        Finding(items: [p(const Box(0.0, 0.12, 0.21, 0.9))]),
+      ];
+      expect(visibleFinding(f, otros).any, isFalse);
+      // Si solo se vio una vez antes, todavía se muestra.
+      expect(visibleFinding(f, otros.take(1)).any, isTrue);
+      // Si se movió, se muestra siempre.
+      expect(visibleFinding(Finding(items: [p(ropa, moved: true)]), otros).any, isTrue);
+      expect(staticSpots([f, ...otros]).length, 1);
+      expect(staticSpots([f, otros.first]), isEmpty);
+    });
+
+    test('foto de noche (sin color)', () {
+      final gris = Uint8List(10 * 10 * 4);
+      for (var i = 0; i < gris.length; i += 4) {
+        gris[i] = gris[i + 1] = gris[i + 2] = (i ~/ 4) % 255;
+      }
+      expect(isGrayFrame(gris, 10, 10, 40), isTrue);
+      final color = Uint8List.fromList(gris);
+      for (var i = 0; i < color.length; i += 4) {
+        color[i] = 200;
+        color[i + 2] = 20;
+      }
+      expect(isGrayFrame(color, 10, 10, 40), isFalse);
+    });
+
+    test('se guarda si se movió', () {
+      final d = p(ropa, moved: false);
+      final back = Detection.fromJson(d.toJson());
+      expect(back.moved, isFalse);
+      expect(Detection.fromJson(p(ropa).toJson()).moved, isNull);
+    });
+
+    test('orden y descripción con vehículos', () {
+      final f = Finding(items: [
+        Detection(kind: DetKind.vehicle, label: 'Vehículo', score: 0.7, box: const Box(0, 0, 0.3, 0.2)),
+        p(ropa),
+        Detection(kind: DetKind.animal, label: 'Animal', score: 0.7, box: const Box(0.5, 0.5, 0.6, 0.6)),
+      ]);
+      expect(f.describe(), '1 persona · 1 animal · 1 vehículo');
+      expect(f.primary, DetKind.person);
+      expect(Finding(items: [f.items.first]).primary, DetKind.vehicle);
+      expect(Finding.empty.primary, isNull);
+    });
+  });
+
   group('seguimiento', () {
+    test('lo quieto no cuenta como movido', () {
+      final tr = SimpleTracker();
+      Detection q(double j) => Detection(kind: DetKind.person, label: 'Persona', score: 0.7, box: Box(0.1 + j, 0.2, 0.2 + j, 0.9));
+      tr.update([q(0)]);
+      tr.update([q(0.005)]);
+      final t = tr.update([q(-0.004)]);
+      expect(t.single.hasMoved, isFalse);
+    });
+
     test('la misma persona conserva su número mientras se mueve', () {
       final tr = SimpleTracker();
       Detection p(double x) => Detection(kind: DetKind.person, label: 'Persona', score: 0.8, box: Box(x, 0.3, x + 0.1, 0.8));
@@ -208,6 +305,7 @@ void main() {
       final b = tr.update([p(0.14)]);
       expect(b.single.id, id);
       expect(b.single.box.l, closeTo(0.14, 1e-9));
+      expect(b.single.hasMoved, isTrue);
       // Un cuadro sin verla: sigue un momento y luego desaparece.
       expect(tr.update([]).length, 1);
       tr.update([]);

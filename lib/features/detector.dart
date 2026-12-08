@@ -65,6 +65,7 @@ List<List<double>> _rows4(Object o) {
 /// Corre el modelo en cada recorte (en un proceso aparte, sin trabar la pantalla).
 List<Detection> _infer(_Job j) {
   final interp = Interpreter.fromAddress(j.info.address, allocated: true);
+  final night = isGrayFrame(j.pixels, j.width, j.height, j.stride);
   final all = <Detection>[];
   for (final crop in cropsFor(j.width, j.height, fast: j.fast)) {
     final rgb = cropToRgb(j.pixels, j.width, j.height, j.stride, crop, j.info.inW, j.info.inH, bgra: j.bgra);
@@ -82,6 +83,7 @@ List<Detection> _infer(_Job j) {
       count: count,
       labels: j.info.labels,
       crop: crop,
+      night: night,
     ));
   }
   return suppress(all);
@@ -185,6 +187,32 @@ class Detector {
     }
   }
 
+  /// Versión chica en gris de una foto (para ver qué cambió entre dos cuadros).
+  static Future<(Uint8List, int, int)?> grayOf(Uint8List bytes, {int width = 192}) async {
+    try {
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      final desc = await ui.ImageDescriptor.encoded(buffer);
+      final codec = await desc.instantiateCodec(targetWidth: width);
+      final frame = await codec.getNextFrame();
+      final img = frame.image;
+      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final w = img.width, h = img.height;
+      img.dispose();
+      codec.dispose();
+      desc.dispose();
+      buffer.dispose();
+      if (data == null) return null;
+      final px = data.buffer.asUint8List();
+      final g = Uint8List(w * h);
+      for (var i = 0; i < w * h; i++) {
+        g[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8;
+      }
+      return (g, w, h);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Pixeles de 4 bytes (RGBA, o BGRA del reproductor).
   Future<List<Detection>?> detectPixels(Uint8List px, int width, int height, {int? stride, bool bgra = false, bool fast = false}) async {
     final info = _info;
@@ -230,8 +258,8 @@ class FindingStore {
 
   Future<File> _file() async {
     final dir = await getApplicationDocumentsDirectory();
-    // v2: modelo más preciso y animales sin especie (lo anterior se vuelve a revisar).
-    return File('${dir.path}/detecciones_v2.json');
+    // v3: con vehículos y con lo que se movió (lo anterior se vuelve a revisar).
+    return File('${dir.path}/detecciones_v3.json');
   }
 
   Future<void> load() => _loading ??= _load();
@@ -253,6 +281,30 @@ class FindingStore {
   }
 
   Finding? peek(String key) => _map[key];
+
+  static String _cameraOf(String key) => key.substring(0, key.lastIndexOf('#') + 1);
+
+  /// Lo guardado de otros movimientos de la misma cámara (últimos días).
+  List<Finding> sameCamera(String key, {int days = 7}) {
+    final prefix = _cameraOf(key);
+    final limit = DateTime.now().subtract(Duration(days: days));
+    return [
+      for (final e in _map.entries)
+        if (e.key != key && e.key.startsWith(prefix) && !(eventTimeOfKey(e.key)?.isBefore(limit) ?? true)) e.value,
+    ];
+  }
+
+  /// Lo que se muestra de un movimiento (sin lo que está quieto).
+  Finding? visible(String key) {
+    final f = _map[key];
+    return f == null ? null : visibleFinding(f, sameCamera(key));
+  }
+
+  /// Lugares de una cámara donde siempre aparece algo quieto.
+  List<Detection> staticSpotsOf(String cameraPrefix) => staticSpots([
+        for (final e in _map.entries)
+          if (e.key.startsWith(cameraPrefix)) e.value,
+      ]);
 
   void put(String key, Finding f) {
     _map[key] = f;

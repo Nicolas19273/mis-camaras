@@ -1,8 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-/// Qué se detectó: solo nos interesan personas y animales.
-enum DetKind { person, animal }
+/// Qué se detectó: personas, animales y vehículos.
+/// (El orden importa: se guarda como número.)
+enum DetKind { person, animal, vehicle }
 
 /// Rectángulo normalizado (0 a 1) dentro del cuadro completo.
 class Box {
@@ -55,22 +56,35 @@ class Box {
 }
 
 class Detection {
-  const Detection({required this.kind, required this.label, required this.score, required this.box});
+  const Detection({required this.kind, required this.label, required this.score, required this.box, this.moved});
 
   final DetKind kind;
 
-  /// Nombre en español ("Persona" o "Animal").
+  /// Nombre en español ("Persona", "Animal" o "Vehículo").
   final String label;
   final double score;
   final Box box;
 
-  Map<String, Object> toJson() => {'k': kind.index, 'l': label, 's': (score * 100).round() / 100, 'b': box.toList()};
+  /// Si cambió algo dentro de la caja entre dos cuadros del movimiento
+  /// (null = no se sabe, había un solo cuadro).
+  final bool? moved;
+
+  Detection withMoved(bool? m) => Detection(kind: kind, label: label, score: score, box: box, moved: m);
+
+  Map<String, Object> toJson() => {
+        'k': kind.index,
+        'l': label,
+        's': (score * 100).round() / 100,
+        'b': box.toList(),
+        if (moved != null) 'm': moved!,
+      };
 
   static Detection fromJson(Map<String, dynamic> j) => Detection(
         kind: DetKind.values[(j['k'] as num).toInt()],
         label: j['l'] as String,
         score: (j['s'] as num).toDouble(),
         box: Box.fromList(j['b'] as List<dynamic>),
+        moved: j['m'] as bool?,
       );
 }
 
@@ -100,10 +114,20 @@ const _animals = {
   'bear': 0.60,
 };
 
+/// Vehículos (todos se muestran como "Vehículo").
+const _vehicles = {
+  'car': 0.50,
+  'motorcycle': 0.50,
+  'bus': 0.55,
+  'truck': 0.55,
+  'bicycle': 0.55,
+};
+
 DetKind? kindOfLabel(String coco) {
   final c = coco.trim().toLowerCase();
   if (c == 'person') return DetKind.person;
   if (_animals.containsKey(c)) return DetKind.animal;
+  if (_vehicles.containsKey(c)) return DetKind.vehicle;
   return null;
 }
 
@@ -111,21 +135,26 @@ String spanishLabel(String coco) {
   final c = coco.trim().toLowerCase();
   if (c == 'person') return 'Persona';
   if (_animals.containsKey(c)) return 'Animal';
+  if (_vehicles.containsKey(c)) return 'Vehículo';
   return coco;
 }
 
-/// "1 persona", "3 animales"...
+/// "1 persona", "3 animales", "2 vehículos"...
 String countLabel(String label, int n) {
   if (label == 'Persona') return n == 1 ? '1 persona' : '$n personas';
   if (label == 'Animal') return n == 1 ? '1 animal' : '$n animales';
+  if (label == 'Vehículo') return n == 1 ? '1 vehículo' : '$n vehículos';
   return '$n ${label.toLowerCase()}';
 }
 
-/// Seguridad mínima según lo que el modelo dijo que era.
-double minScoreFor(String coco) {
+/// Seguridad mínima según lo que el modelo dijo que era. De noche (imagen
+/// en blanco y negro, con infrarrojo) se pide más: ahí se equivoca más.
+double minScoreFor(String coco, {bool night = false}) {
   final c = coco.trim().toLowerCase();
-  if (c == 'person') return 0.45;
-  return _animals[c] ?? 1.1;
+  if (c == 'person') return night ? 0.58 : 0.45;
+  final v = _animals[c] ?? _vehicles[c];
+  if (v == null) return 1.1;
+  return night ? v + 0.06 : v;
 }
 
 // --- Lo que se vio en un movimiento ---------------------------------------------------
@@ -133,7 +162,7 @@ double minScoreFor(String coco) {
 class Finding {
   const Finding({required this.items, this.aspect = 16 / 9});
 
-  /// Personas y animales del cuadro elegido (puede estar vacía).
+  /// Personas, animales y vehículos del cuadro elegido (puede estar vacía).
   final List<Detection> items;
 
   /// Ancho / alto del cuadro, para dibujar las cajas encima.
@@ -143,8 +172,22 @@ class Finding {
 
   int get persons => items.where((d) => d.kind == DetKind.person).length;
   int get animals => items.where((d) => d.kind == DetKind.animal).length;
+  int get vehicles => items.where((d) => d.kind == DetKind.vehicle).length;
   bool get hasPerson => persons > 0;
   bool get hasAnimal => animals > 0;
+  bool get hasVehicle => vehicles > 0;
+
+  /// Lo más importante que se vio (persona > animal > vehículo).
+  DetKind? get primary => hasPerson
+      ? DetKind.person
+      : hasAnimal
+          ? DetKind.animal
+          : hasVehicle
+              ? DetKind.vehicle
+              : null;
+
+  Finding keep(bool Function(int i, Detection d) test) =>
+      Finding(items: [for (var i = 0; i < items.length; i++) if (test(i, items[i])) items[i]], aspect: aspect);
   bool get any => items.isNotEmpty;
   double get weight => items.fold(0.0, (a, d) => a + d.score);
 
@@ -154,7 +197,7 @@ class Finding {
     for (final d in items) {
       counts[d.label] = (counts[d.label] ?? 0) + 1;
     }
-    final keys = counts.keys.toList()..sort((a, b) => a == 'Persona' ? -1 : (b == 'Persona' ? 1 : a.compareTo(b)));
+    final keys = counts.keys.toList()..sort(compareLabels);
     return [for (final k in keys) countLabel(k, counts[k]!)].join(' · ');
   }
 
@@ -164,6 +207,87 @@ class Finding {
         aspect: (j['a'] as num?)?.toDouble() ?? 16 / 9,
         items: [for (final d in (j['d'] as List<dynamic>? ?? const [])) Detection.fromJson(d as Map<String, dynamic>)],
       );
+}
+
+/// Orden para mostrar: personas, animales, vehículos.
+int compareLabels(String a, String b) {
+  const order = ['Persona', 'Animal', 'Vehículo'];
+  final ia = order.indexOf(a), ib = order.indexOf(b);
+  return (ia < 0 ? 9 : ia).compareTo(ib < 0 ? 9 : ib);
+}
+
+// --- Descartar lo que está quieto -----------------------------------------------------
+
+/// Si algo cambió dentro de [box] entre dos imágenes en gris del mismo tamaño
+/// (una pasada de la otra unos segundos después). Compara con el cambio en
+/// todo el cuadro para no confundirse con el ruido del infrarrojo.
+bool? boxMoved(Uint8List a, Uint8List b, int w, int h, Box box) {
+  if (a.length != w * h || b.length != w * h) return null;
+  final x0 = (box.l * w).floor().clamp(0, w - 1), x1 = (box.r * w).ceil().clamp(1, w);
+  final y0 = (box.t * h).floor().clamp(0, h - 1), y1 = (box.b * h).ceil().clamp(1, h);
+  var inBox = 0, changedIn = 0, changedAll = 0;
+  for (var i = 0; i < a.length; i++) {
+    if ((a[i] - b[i]).abs() > 25) changedAll++;
+  }
+  for (var y = y0; y < y1; y++) {
+    for (var x = x0; x < x1; x++) {
+      inBox++;
+      final i = y * w + x;
+      if ((a[i] - b[i]).abs() > 25) changedIn++;
+    }
+  }
+  if (inBox < 20) return null;
+  final fIn = changedIn / inBox;
+  final fAll = changedAll / a.length;
+  return fIn >= 0.04 && fIn >= 2 * fAll;
+}
+
+/// Lo que se muestra de un movimiento: se esconde lo que no se movió entre
+/// los dos cuadros (ropa colgada, bolsos, plantas, autos estacionados) y lo
+/// que aparece casi en el mismo lugar en varios movimientos de la misma
+/// cámara sin haberse movido nunca.
+Finding visibleFinding(Finding f, Iterable<Finding> sameCamera, {int repeats = 2}) {
+  final others = sameCamera.toList();
+  return f.keep((i, d) {
+    if (d.moved == true) return true;
+    if (d.moved == false && d.score < 0.85) return false;
+    var seen = 0;
+    for (final o in others) {
+      if (o.items.any((x) => x.kind == d.kind && x.moved != true && x.box.iou(d.box) >= 0.6)) {
+        if (++seen >= repeats) return false;
+      }
+    }
+    return true;
+  });
+}
+
+/// Cajas que se repiten quietas en la historia de una cámara (para no
+/// marcarlas al ver la grabación).
+List<Detection> staticSpots(Iterable<Finding> history, {int repeats = 3}) {
+  final all = [for (final f in history) ...f.items.where((d) => d.moved != true)];
+  final spots = <Detection>[];
+  for (final d in all) {
+    if (spots.any((s) => s.kind == d.kind && s.box.iou(d.box) >= 0.6)) continue;
+    final n = all.where((x) => x.kind == d.kind && x.box.iou(d.box) >= 0.6).length;
+    if (n >= repeats) spots.add(d);
+  }
+  return spots;
+}
+
+/// Imagen de noche (infrarrojo): casi sin color.
+bool isGrayFrame(Uint8List px, int width, int height, int stride) {
+  var colorful = 0, total = 0;
+  final stepY = max(1, height ~/ 40), stepX = max(1, width ~/ 50);
+  for (var y = 0; y < height; y += stepY) {
+    for (var x = 0; x < width; x += stepX) {
+      final i = y * stride + x * 4;
+      if (i + 2 >= px.length) continue;
+      final a = px[i], b = px[i + 1], c = px[i + 2];
+      if (max(a, max(b, c)) - min(a, min(b, c)) > 14) colorful++;
+      total++;
+    }
+  }
+  return total > 0 && colorful / total < 0.03;
 }
 
 /// De varios cuadros del mismo movimiento, el que muestra más.
@@ -275,6 +399,7 @@ List<Detection> decodeDetections({
   required int count,
   required List<String> labels,
   Box crop = Box.full,
+  bool night = false,
 }) {
   final out = <Detection>[];
   final n = min(count, min(boxes.length, min(classes.length, scores.length)));
@@ -284,7 +409,7 @@ List<Detection> decodeDetections({
     final kind = kindOfLabel(labels[c]);
     if (kind == null) continue;
     final label = spanishLabel(labels[c]);
-    if (scores[i] < minScoreFor(labels[c])) continue;
+    if (scores[i] < minScoreFor(labels[c], night: night)) continue;
     final bx = boxes[i];
     final local = Box(
       bx[1].clamp(0.0, 1.0),
@@ -313,9 +438,13 @@ List<Detection> suppress(List<Detection> all, {double iou = 0.45, double contain
 // --- Seguimiento (en la reproducción) --------------------------------------------------
 
 class TrackedBox {
-  TrackedBox(this.id, this.kind, this.label, this.box, this.score);
+  TrackedBox(this.id, this.kind, this.label, this.box, this.score) : origin = box;
 
   final int id;
+  final Box origin;
+
+  /// Ya se movió desde que apareció (lo quieto no se marca).
+  bool hasMoved = false;
   final DetKind kind;
   String label;
   Box box;
@@ -359,6 +488,11 @@ class SimpleTracker {
         ..label = d.label
         ..missed = 0
         ..seen += 1;
+      if ((d.box.cx - t.origin.cx).abs() > 0.03 ||
+          (d.box.cy - t.origin.cy).abs() > 0.03 ||
+          (d.box.h / max(0.001, t.origin.h) - 1).abs() > 0.2) {
+        t.hasMoved = true;
+      }
     }
     for (final t in _tracks) {
       if (!usedT.contains(t)) t.missed++;

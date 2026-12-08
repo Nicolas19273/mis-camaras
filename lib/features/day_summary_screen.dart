@@ -124,10 +124,26 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     });
   }
 
+  // Lo que se muestra de cada movimiento: sin lo que está quieto (ropa
+  // colgada, bolsos, autos estacionados), que se repite en la misma cámara.
+  Map<String, Finding?> _vis = const {};
+  int _visFor = -1;
+
+  Map<String, Finding?> get _visible {
+    if (_visFor != _checked.length) {
+      _visFor = _checked.length;
+      _vis = {
+        for (final k in _checked) k: _found[k] == null ? null : (FindingStore.instance.visible(k) ?? _found[k]),
+      };
+    }
+    return _vis;
+  }
+
   bool _matches(MotionEvent e) => switch (_filter) {
         _Filter.all => true,
-        _Filter.persons => _found[e.key]?.hasPerson ?? false,
-        _Filter.animals => _found[e.key]?.hasAnimal ?? false,
+        _Filter.persons => _visible[e.key]?.hasPerson ?? false,
+        _Filter.animals => _visible[e.key]?.hasAnimal ?? false,
+        _Filter.vehicles => _visible[e.key]?.hasVehicle ?? false,
       };
 
   Future<void> _run() async {
@@ -196,23 +212,27 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   Widget build(BuildContext context) {
     final cams = _cameras;
     final shown = _events.where((e) => (_hour == null || e.start.hour == _hour) && _matches(e)).toList();
-    final persons = _events.where((e) => _found[e.key]?.hasPerson ?? false).length;
-    final animals = _events.where((e) => _found[e.key]?.hasAnimal ?? false).length;
+    final vis = _visible;
+    final persons = _events.where((e) => vis[e.key]?.hasPerson ?? false).length;
+    final animals = _events.where((e) => vis[e.key]?.hasAnimal ?? false).length;
+    final vehicles = _events.where((e) => vis[e.key]?.hasVehicle ?? false).length;
     final checking = _detector == true && _checked.length < _events.length;
-    // Gráfico: cada movimiento cuenta una vez (persona > animal > otro).
-    final pH = List.filled(24, 0), aH = List.filled(24, 0), oH = List.filled(24, 0);
+    // Gráfico: cada movimiento cuenta una vez (persona > animal > vehículo > otro).
+    final pH = List.filled(24, 0), aH = List.filled(24, 0), vH = List.filled(24, 0), oH = List.filled(24, 0);
     for (final e in _events) {
-      final f = _found[e.key];
       final h = e.start.hour;
-      if (f?.hasPerson ?? false) {
-        pH[h]++;
-      } else if (f?.hasAnimal ?? false) {
-        aH[h]++;
-      } else if (!e.hourly) {
-        oH[h]++;
+      switch (vis[e.key]?.primary) {
+        case DetKind.person:
+          pH[h]++;
+        case DetKind.animal:
+          aH[h]++;
+        case DetKind.vehicle:
+          vH[h]++;
+        case null:
+          if (!e.hourly) oH[h]++;
       }
     }
-    final hours = [for (var h = 0; h < 24; h++) pH[h] + aH[h] + oH[h]];
+    final hours = [for (var h = 0; h < 24; h++) pH[h] + aH[h] + vH[h] + oH[h]];
     final peak = hours.every((h) => h == 0) ? null : hours.indexOf(hours.reduce((a, b) => a > b ? a : b));
 
     // Lista: encabezado por hora + movimientos.
@@ -354,9 +374,13 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                                   const SizedBox(height: 14),
                                   Row(
                                     children: [
-                                      Expanded(child: _CountBox(icon: Icons.person_rounded, color: personColor, count: persons, label: 'con personas')),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: _CountBox(icon: Icons.pets_rounded, color: animalColor, count: animals, label: 'con animales')),
+                                      Expanded(child: _CountBox(icon: Icons.person_rounded, color: personColor, count: persons, label: 'personas')),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: _CountBox(icon: Icons.pets_rounded, color: animalColor, count: animals, label: 'animales')),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                          child: _CountBox(
+                                              icon: Icons.directions_car_rounded, color: vehicleColor, count: vehicles, label: 'vehículos')),
                                     ],
                                   ),
                                   if (checking) ...[
@@ -368,6 +392,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                                 _ActivityChart(
                                   person: pH,
                                   animal: aH,
+                                  vehicle: vH,
                                   other: oH,
                                   selected: _hour,
                                   showOther: !_hourly,
@@ -387,6 +412,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                                   (_Filter.all, 'Todo', Icons.all_inclusive_rounded, _violet, _events.length),
                                   (_Filter.persons, 'Personas', Icons.person_rounded, personColor, persons),
                                   (_Filter.animals, 'Animales', Icons.pets_rounded, animalColor, animals),
+                                  (_Filter.vehicles, 'Vehículos', Icons.directions_car_rounded, vehicleColor, vehicles),
                                 ])
                                   Padding(
                                     padding: const EdgeInsets.only(right: 6),
@@ -463,9 +489,11 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                       child: Text(
                         checking
                             ? 'Revisando los movimientos… van apareciendo aquí.'
-                            : _filter == _Filter.persons
-                                ? 'No se vieron personas ${_hour == null ? 'este día' : 'a esa hora'}.'
-                                : 'No se vieron animales ${_hour == null ? 'este día' : 'a esa hora'}.',
+                            : 'No se vieron ${switch (_filter) {
+                                _Filter.persons => 'personas',
+                                _Filter.animals => 'animales',
+                                _ => 'vehículos',
+                              }} ${_hour == null ? 'este día' : 'a esa hora'}.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppColors.textMuted),
                       ),
@@ -492,6 +520,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                         child: _EventTile(
                           key: ValueKey(e.key),
                           event: e,
+                          finding: vis[e.key],
                           onAnalyzed: (a) => _record(e, a, _search),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                             builder: (_) => PlaybackScreen(
@@ -510,7 +539,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   }
 }
 
-enum _Filter { all, persons, animals }
+enum _Filter { all, persons, animals, vehicles }
 
 class _CountBox extends StatelessWidget {
   const _CountBox({required this.icon, required this.color, required this.count, required this.label});
@@ -523,21 +552,23 @@ class _CountBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          AnimatedCount(count, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          Row(
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 6),
+              AnimatedCount(count, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
+            ],
           ),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
         ],
       ),
     );
@@ -550,6 +581,7 @@ class _ActivityChart extends StatelessWidget {
   const _ActivityChart({
     required this.person,
     required this.animal,
+    required this.vehicle,
     required this.other,
     required this.selected,
     required this.onTap,
@@ -558,6 +590,7 @@ class _ActivityChart extends StatelessWidget {
 
   final List<int> person;
   final List<int> animal;
+  final List<int> vehicle;
   final List<int> other;
   final int? selected;
   final ValueChanged<int> onTap;
@@ -565,7 +598,7 @@ class _ActivityChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totals = [for (var h = 0; h < 24; h++) person[h] + animal[h] + other[h]];
+    final totals = [for (var h = 0; h < 24; h++) person[h] + animal[h] + vehicle[h] + other[h]];
     final maxV = totals.fold<int>(0, (a, b) => a > b ? a : b);
     Widget legend(Color c, String t) => Row(
           mainAxisSize: MainAxisSize.min,
@@ -615,7 +648,7 @@ class _ActivityChart extends StatelessWidget {
                               decoration: BoxDecoration(color: AppColors.surfaceHigh, borderRadius: BorderRadius.circular(3)),
                             );
                           }
-                          final parts = [(other[h], _violet), (animal[h], animalColor), (person[h], personColor)]
+                          final parts = [(other[h], _violet), (vehicle[h], vehicleColor), (animal[h], animalColor), (person[h], personColor)]
                               .where((p) => p.$1 > 0)
                               .toList();
                           return Column(
@@ -652,6 +685,7 @@ class _ActivityChart extends StatelessWidget {
           children: [
             legend(personColor, 'Personas'),
             legend(animalColor, 'Animales'),
+            legend(vehicleColor, 'Vehículos'),
             if (showOther) legend(_violet, 'Otro movimiento'),
           ],
         ),
@@ -661,10 +695,13 @@ class _ActivityChart extends StatelessWidget {
 }
 
 class _EventTile extends StatefulWidget {
-  const _EventTile({super.key, required this.event, required this.onTap, this.onAnalyzed});
+  const _EventTile({super.key, required this.event, required this.onTap, this.finding, this.onAnalyzed});
 
   final MotionEvent event;
   final VoidCallback onTap;
+
+  /// Lo que se muestra (ya sin lo que está quieto); viene del resumen.
+  final Finding? finding;
   final ValueChanged<EventAnalysis>? onAnalyzed;
 
   @override
@@ -673,7 +710,6 @@ class _EventTile extends StatefulWidget {
 
 class _EventTileState extends State<_EventTile> {
   Uint8List? _thumb;
-  Finding? _finding;
   bool _done = false;
 
   @override
@@ -683,7 +719,6 @@ class _EventTileState extends State<_EventTile> {
       if (mounted) {
         setState(() {
           _thumb = a.thumb;
-          _finding = a.finding;
           _done = true;
         });
         widget.onAnalyzed?.call(a);
@@ -698,9 +733,9 @@ class _EventTileState extends State<_EventTile> {
     final t = '${two(e.start.hour)}:${two(e.start.minute)}:${two(e.start.second)}';
     final secs = e.duration.inSeconds;
     final dur = secs < 60 ? '$secs s' : '${secs ~/ 60} min ${secs % 60} s';
-    final f = _finding;
+    final f = widget.finding;
     final big = _thumb != null && f != null && f.any;
-    final tint = !big ? null : (f!.hasPerson ? personColor : animalColor);
+    final tint = !big ? null : colorOf(f!.primary!);
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 350),
@@ -789,7 +824,7 @@ class _EventTileState extends State<_EventTile> {
                           runSpacing: 4,
                           children: [
                             if (!e.hourly) Pill(icon: Icons.timer_outlined, text: dur, color: _violet),
-                            if (_done && f != null && !f.any) const Pill(text: 'Sin personas ni animales', color: AppColors.textMuted),
+                            if (_done && f != null && !f.any) const Pill(text: 'Nada detectado', color: AppColors.textMuted),
                           ],
                         ),
                       ],

@@ -368,8 +368,21 @@ class EventThumbs {
       if (found.any((f) => f != null)) {
         final list = [for (final f in found) f ?? Finding.empty];
         pick = bestFrame(list);
-        finding = list[pick];
-        FindingStore.instance.put(job.key, finding);
+        var chosen = list[pick];
+        // Con dos cuadros se ve qué se movió: lo quieto (ropa colgada, bolsos,
+        // autos estacionados) se esconde después.
+        if (shots.length == 2 && chosen.any) {
+          final ga = await Detector.grayOf(shots[0]);
+          final gb = await Detector.grayOf(shots[1]);
+          if (ga != null && gb != null && ga.$2 == gb.$2 && ga.$3 == gb.$3) {
+            chosen = Finding(
+              aspect: chosen.aspect,
+              items: [for (final d in chosen.items) d.withMoved(boxMoved(ga.$1, gb.$1, ga.$2, ga.$3, d.box))],
+            );
+          }
+        }
+        finding = chosen;
+        FindingStore.instance.put(job.key, chosen);
       }
     }
     await FrameCache.instance.save(job.key, shots[pick]);
