@@ -404,6 +404,44 @@ void main() {
         await bajar();
         await captura('cliente-final');
       });
+      await paso('guía paso a paso', () async {
+        await volverAlCliente(pestana: 'Inicio');
+        if (!await tocar(find.text('Guía paso a paso'), nota: 'banner Guía')) return;
+        await espera(1500);
+        await captura('guia-menu');
+        if (await tocar(find.text('De cero a verlo en Hik-Connect'), nota: 'guía Hikvision')) {
+          await espera(1200);
+          for (var i = 1; i <= 12; i++) {
+            await espera(1300);
+            await captura('guia-hik-${i.toString().padLeft(2, '0')}');
+            if (find.text('Activar Hik-Connect').evaluate().isNotEmpty) {
+              await bajar();
+              await captura('guia-hik-${i.toString().padLeft(2, '0')}-nube');
+              if (await tocar(find.text('Activar Hik-Connect'), nota: 'Activar Hik-Connect')) {
+                await espera(2500);
+                await captura('guia-hik-${i.toString().padLeft(2, '0')}-esperando');
+                await espera(9000);
+                await captura('guia-hik-${i.toString().padLeft(2, '0')}-en-linea');
+              }
+            } else {
+              await bajar();
+              await captura('guia-hik-${i.toString().padLeft(2, '0')}-abajo');
+            }
+            if (i < 12 && !await tocar(find.text('Siguiente'), nota: 'Siguiente $i')) break;
+          }
+          await atras();
+          await espera(1200);
+        }
+        if (await tocar(find.text('Otra marca'), nota: 'Otra marca')) {
+          await bajar();
+          await captura('guia-otras-marcas');
+        }
+        if (await tocar(find.text('Verlo en EZView con EZCloud'), nota: 'guía Uniview')) {
+          await espera(1500);
+          await captura('guia-uniview-01');
+          await atras();
+        }
+      });
     } finally {
       for (final linea in registro) {
         // ignore: avoid_print

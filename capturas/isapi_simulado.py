@@ -121,6 +121,21 @@ def interfaz() -> str:
             "<speed>100</speed><duplex>full</duplex><MTU>1500</MTU></Link></NetworkInterface>")
 
 
+# Hik-Connect simulado: apagado al inicio; "en línea" unos segundos después de activarlo.
+EZVIZ = {"enabled": False, "code": "", "since": 0.0}
+
+
+def ezviz() -> str:
+    import time
+    en_linea = EZVIZ["enabled"] and time.time() - EZVIZ["since"] > 7
+    codigo = f"<verificationCode>{EZVIZ['code']}</verificationCode>" if EZVIZ["code"] else ""
+    return (f'<?xml version="1.0" encoding="UTF-8"?><EZVIZ version="2.0" {XMLNS}>'
+            f"<enabled>{'true' if EZVIZ['enabled'] else 'false'}</enabled>"
+            f"<registerStatus>{'true' if en_linea else 'false'}</registerStatus><redirect>true</redirect>"
+            "<serverAddress><addressingFormatType>hostname</addressingFormatType><hostName>dev.hik-connect.com</hostName></serverAddress>"
+            f"{codigo}</EZVIZ>")
+
+
 class Manejador(BaseHTTPRequestHandler):
     def _responder(self, codigo: int, cuerpo: str) -> None:
         datos = cuerpo.encode()
@@ -137,6 +152,16 @@ class Manejador(BaseHTTPRequestHandler):
         p = self.path.split("?")[0].rstrip("/")
         print(f"[isapi] {metodo} {self.path}", flush=True)
         ok = f'<?xml version="1.0" encoding="UTF-8"?><ResponseStatus {XMLNS}><statusCode>1</statusCode><statusString>OK</statusString></ResponseStatus>'
+        if p == "/ISAPI/System/Network/EZVIZ":
+            if metodo == "PUT":
+                import re
+                import time
+                m = re.search(r"<verificationCode>([^<]*)</verificationCode>", cuerpo)
+                EZVIZ["enabled"] = "<enabled>true</enabled>" in cuerpo
+                EZVIZ["code"] = m.group(1) if m else EZVIZ["code"]
+                EZVIZ["since"] = time.time()
+                return self._responder(200, ok)
+            return self._responder(200, ezviz())
         if metodo in ("PUT", "POST") and not p.endswith("/search"):
             return self._responder(200, ok)
         if p == "/ISAPI/System/deviceInfo":
