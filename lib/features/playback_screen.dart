@@ -45,7 +45,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   bool? _detector;
   bool _loopRunning = false;
   final _tracker = SimpleTracker();
-  List<Track> _tracks = const [];
+  List<TrackedBox> _tracks = const [];
   double _videoAspect = 16 / 9;
 
   // Línea de tiempo del día.

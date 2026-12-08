@@ -159,7 +159,7 @@ class FindingPills extends StatelessWidget {
 class TrackingOverlay extends StatefulWidget {
   const TrackingOverlay({super.key, required this.tracks, required this.videoAspect});
 
-  final List<Track> tracks;
+  final List<TrackedBox> tracks;
   final double videoAspect;
 
   @override
@@ -179,7 +179,7 @@ class _TrackingOverlayState extends State<TrackingOverlay> with SingleTickerProv
     _anim.value = 1;
   }
 
-  Map<int, BoxMark> _marks(List<Track> t) => {for (final x in t) x.id: BoxMark(x.box, x.kind, x.label, x.score)};
+  Map<int, BoxMark> _marks(List<TrackedBox> t) => {for (final x in t) x.id: BoxMark(x.box, x.kind, x.label, x.score)};
 
   @override
   void didUpdateWidget(TrackingOverlay old) {

@@ -309,8 +309,8 @@ List<Detection> suppress(List<Detection> all, {double iou = 0.45, double contain
 
 // --- Seguimiento (en la reproducción) --------------------------------------------------
 
-class Track {
-  Track(this.id, this.kind, this.label, this.box, this.score);
+class TrackedBox {
+  TrackedBox(this.id, this.kind, this.label, this.box, this.score);
 
   final int id;
   final DetKind kind;
@@ -324,16 +324,16 @@ class Track {
 /// Une las detecciones de un cuadro con las del anterior para que cada persona
 /// o animal conserve su caja mientras se mueve.
 class SimpleTracker {
-  final _tracks = <Track>[];
+  final _tracks = <TrackedBox>[];
   var _next = 1;
 
-  List<Track> get visible => _tracks.where((t) => t.missed <= 1).toList();
+  List<TrackedBox> get visible => _tracks.where((t) => t.missed <= 1).toList();
 
   void clear() => _tracks.clear();
 
-  List<Track> update(List<Detection> dets) {
+  List<TrackedBox> update(List<Detection> dets) {
     final free = [...dets];
-    final pairs = <(Track, Detection, double)>[];
+    final pairs = <(TrackedBox, Detection, double)>[];
     for (final t in _tracks) {
       for (final d in free) {
         if (d.kind != t.kind) continue;
@@ -344,7 +344,7 @@ class SimpleTracker {
       }
     }
     pairs.sort((a, b) => b.$3.compareTo(a.$3));
-    final usedT = <Track>{};
+    final usedT = <TrackedBox>{};
     final usedD = <Detection>{};
     for (final (t, d, _) in pairs) {
       if (usedT.contains(t) || usedD.contains(d)) continue;
@@ -362,7 +362,7 @@ class SimpleTracker {
     }
     _tracks.removeWhere((t) => t.missed > 2);
     for (final d in free) {
-      if (!usedD.contains(d)) _tracks.add(Track(_next++, d.kind, d.label, d.box, d.score));
+      if (!usedD.contains(d)) _tracks.add(TrackedBox(_next++, d.kind, d.label, d.box, d.score));
     }
     return visible;
   }
