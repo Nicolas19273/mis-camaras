@@ -4,6 +4,7 @@ import '../config.dart';
 import '../services/app_store.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import '../widgets/ambient.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/network_sheet.dart';
 import '../widgets/update_sheet.dart';
@@ -49,9 +50,11 @@ class SettingsScreen extends StatelessWidget {
             checkSubtitle = 'Revisa si hay una versión nueva en GitHub';
         }
 
-        return Scaffold(
+        return AmbientBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             toolbarHeight: 64,
             titleSpacing: 16,
@@ -247,6 +250,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
         );
       },
     );

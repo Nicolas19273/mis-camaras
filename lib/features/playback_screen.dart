@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:math';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -10,8 +12,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/device.dart';
 import '../theme.dart';
 import 'day_summary.dart';
+import 'detection.dart';
+import 'detection_view.dart';
+import 'detector.dart';
 
-/// Ver lo grabado desde un momento, con saltos de 30 s y foto.
+/// Ver lo grabado desde un momento: saltos, foto, seguimiento de personas y
+/// animales con cajas, y línea de tiempo del día para ir a cualquier hora.
 class PlaybackScreen extends StatefulWidget {
   const PlaybackScreen({super.key, required this.camera, required this.start});
 
@@ -34,6 +40,20 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   bool _controls = true;
   Timer? _hide;
 
+  // Seguimiento.
+  bool _tracking = true;
+  bool? _detector;
+  bool _loopRunning = false;
+  final _tracker = SimpleTracker();
+  List<Track> _tracks = const [];
+  double _videoAspect = 16 / 9;
+
+  // Línea de tiempo del día.
+  DateTime? _timelineDay;
+  List<MotionEvent> _dayEvents = const [];
+  bool _dayLoading = false;
+  double? _dragFrac;
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +71,78 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       if (mounted && !_hasVideo) setState(() => _error = e);
     }));
     _open(widget.start);
+    _scheduleHide();
+    Detector.instance.ready.then((ok) {
+      if (!mounted) return;
+      setState(() => _detector = ok);
+      if (ok) _trackLoop();
+    });
+  }
+
+  static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
+  /// Movimientos del día (para la línea de tiempo).
+  Future<void> _loadDay(DateTime t) async {
+    final day = _dayOf(t);
+    if (_timelineDay == day || _dayLoading) return;
+    setState(() {
+      _timelineDay = day;
+      _dayLoading = true;
+      _dayEvents = const [];
+    });
+    try {
+      final now = DateTime.now();
+      final end = day.add(const Duration(days: 1));
+      final found = await findMotion(widget.camera, day, end.isAfter(now) ? now : end);
+      await FindingStore.instance.load();
+      if (mounted && _timelineDay == day) setState(() => _dayEvents = found);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _dayLoading = false);
+    }
+  }
+
+  /// Busca personas y animales en lo que se está viendo, unas dos veces por segundo.
+  Future<void> _trackLoop() async {
+    if (_loopRunning) return;
+    _loopRunning = true;
+    try {
+      while (mounted && _tracking) {
+        final t0 = DateTime.now();
+        final w = _player.state.width ?? 0;
+        final h = _player.state.height ?? 0;
+        if (_hasVideo && _playing && w > 0 && h > 0) {
+          Uint8List? raw;
+          try {
+            raw = await _player.screenshot(format: null);
+          } catch (_) {}
+          if (raw != null && raw.length >= w * h * 4 && mounted && _tracking) {
+            final stride = raw.length ~/ h;
+            final dets = await Detector.instance.detectPixels(raw, w, h, stride: stride, bgra: true);
+            if (dets != null && mounted && _tracking) {
+              setState(() {
+                _tracks = _tracker.update(dets);
+                _videoAspect = w / h;
+              });
+            }
+          }
+        }
+        final rest = const Duration(milliseconds: 450) - DateTime.now().difference(t0);
+        await Future<void>.delayed(rest.isNegative ? const Duration(milliseconds: 80) : rest);
+      }
+    } finally {
+      _loopRunning = false;
+    }
+  }
+
+  void _toggleTracking() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _tracking = !_tracking;
+      _tracker.clear();
+      _tracks = const [];
+    });
+    if (_tracking && _detector == true) _trackLoop();
     _scheduleHide();
   }
 
@@ -73,7 +165,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       _pos = Duration.zero;
       _hasVideo = false;
       _error = null;
+      _tracker.clear();
+      _tracks = const [];
     });
+    _loadDay(t);
     final dynamic platform = _player.platform;
     try {
       await platform.setProperty('rtsp-transport', 'tcp');
@@ -92,9 +187,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   void _scheduleHide() {
     _hide?.cancel();
-    _hide = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _controls = false);
+    _hide = Timer(const Duration(seconds: 5), () {
+      if (mounted && _dragFrac == null) setState(() => _controls = false);
     });
+  }
+
+  /// Ir a un momento del día (desde la línea de tiempo).
+  void _seekTo(DateTime t) {
+    final latest = DateTime.now().subtract(const Duration(seconds: 20));
+    HapticFeedback.mediumImpact();
+    _open(t.isAfter(latest) ? latest : t);
+    _scheduleHide();
   }
 
   Future<void> _photo() async {
@@ -128,7 +231,14 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             Positioned.fill(
               child: InteractiveViewer(
                 maxScale: 6,
-                child: Video(controller: _controller, fit: BoxFit.contain, controls: NoVideoControls),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Video(controller: _controller, fit: BoxFit.contain, controls: NoVideoControls),
+                    if (_tracking && _hasVideo)
+                      IgnorePointer(child: TrackingOverlay(tracks: _tracks, videoAspect: _videoAspect)),
+                  ],
+                ),
               ),
             ),
             if (!_hasVideo)
@@ -168,9 +278,26 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                                 Text(widget.camera.label,
                                     style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
                                 Text('Grabación · $date', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                if (_tracking && _tracks.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  FindingPills(
+                                    finding: Finding(items: [
+                                      for (final t in _tracks) Detection(kind: t.kind, label: t.label, score: t.score, box: t.box),
+                                    ]),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
+                          if (_detector == true)
+                            IconButton(
+                              tooltip: _tracking ? 'Quitar seguimiento' : 'Seguir personas y animales',
+                              onPressed: _toggleTracking,
+                              icon: Icon(
+                                _tracking ? Icons.person_search_rounded : Icons.person_search_outlined,
+                                color: _tracking ? personColor : Colors.white70,
+                              ),
+                            ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
@@ -207,7 +334,27 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 30, 16, 14),
-                        child: Row(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _DayTimeline(
+                              day: _timelineDay ?? _dayOf(t),
+                              now: t,
+                              events: _dayEvents,
+                              loading: _dayLoading,
+                              dragFrac: _dragFrac,
+                              onDrag: (f) {
+                                _hide?.cancel();
+                                setState(() => _dragFrac = f);
+                              },
+                              onRelease: (f) {
+                                setState(() => _dragFrac = null);
+                                final day = _timelineDay ?? _dayOf(t);
+                                _seekTo(day.add(Duration(seconds: (f * 86400).round())));
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             _Btn(icon: Icons.replay_30_rounded, onTap: () => _jump(-30)),
@@ -223,6 +370,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                             _Btn(icon: Icons.forward_10_rounded, onTap: () => _jump(10)),
                             _Btn(icon: Icons.forward_30_rounded, onTap: () => _jump(30)),
                             _Btn(icon: Icons.photo_camera_outlined, onTap: _photo),
+                          ],
+                        ),
                           ],
                         ),
                       ),
@@ -265,3 +414,172 @@ class _Btn extends StatelessWidget {
   }
 }
 
+
+/// Línea de tiempo de 24 h: tramos con movimiento, marcas de personas y
+/// animales, y dónde va la reproducción. Se toca o arrastra para ir a esa hora.
+class _DayTimeline extends StatelessWidget {
+  const _DayTimeline({
+    required this.day,
+    required this.now,
+    required this.events,
+    required this.loading,
+    required this.dragFrac,
+    required this.onDrag,
+    required this.onRelease,
+  });
+
+  final DateTime day;
+  final DateTime now;
+  final List<MotionEvent> events;
+  final bool loading;
+  final double? dragFrac;
+  final ValueChanged<double> onDrag;
+  final ValueChanged<double> onRelease;
+
+  double _frac(DateTime t) => (t.difference(day).inSeconds / 86400).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth;
+      double fracAt(double dx) => (dx / w).clamp(0.0, 1.0);
+      final head = dragFrac ?? _frac(now);
+      final headTime = day.add(Duration(seconds: (head * 86400).round()));
+      final marks = <(double, Color)>[];
+      for (final e in events) {
+        final f = FindingStore.instance.peek(e.key);
+        if (f == null || !f.any) continue;
+        marks.add((_frac(e.start), f.hasPerson ? personColor : animalColor));
+      }
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) => onRelease(fracAt(d.localPosition.dx)),
+        onHorizontalDragStart: (d) => onDrag(fracAt(d.localPosition.dx)),
+        onHorizontalDragUpdate: (d) => onDrag(fracAt(d.localPosition.dx)),
+        onHorizontalDragEnd: (_) => onRelease(dragFrac ?? head),
+        child: SizedBox(
+          height: 58,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Hora del cabezal (más grande al arrastrar).
+              Positioned(
+                left: (head * w - 34).clamp(0.0, max(0.0, w - 68)),
+                top: 0,
+                width: 68,
+                child: AnimatedScale(
+                  scale: dragFrac != null ? 1.15 : 1,
+                  duration: const Duration(milliseconds: 150),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(
+                      color: dragFrac != null ? personColor : Colors.white24,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${two(headTime.hour)}:${two(headTime.minute)}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: dragFrac != null ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 24,
+                height: 18,
+                child: CustomPaint(
+                  painter: _TimelinePainter(
+                    spans: [for (final e in events) (_frac(e.start), _frac(e.end))],
+                    marks: marks,
+                    head: head,
+                    nowFrac: _frac(DateTime.now()),
+                    loading: loading,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 44,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final h in ['0', '6', '12', '18', '24'])
+                      Text('$h h', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _TimelinePainter extends CustomPainter {
+  _TimelinePainter({required this.spans, required this.marks, required this.head, required this.nowFrac, required this.loading});
+
+  final List<(double, double)> spans;
+  final List<(double, Color)> marks;
+  final double head;
+  final double nowFrac;
+  final bool loading;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final cy = size.height / 2;
+    final track = RRect.fromLTRBR(0, cy - 4, w, cy + 4, const Radius.circular(4));
+    canvas.drawRRect(track, Paint()..color = Colors.white.withValues(alpha: 0.14));
+    // Lo que todavía no pasa (hoy) va más apagado.
+    if (nowFrac < 1) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(nowFrac * w, cy - 4, w, cy + 4, const Radius.circular(4)),
+        Paint()..color = Colors.black.withValues(alpha: 0.35),
+      );
+    }
+    const violet = Color(0xFF9B8CFF);
+    final span = Paint()..color = violet;
+    for (final (a, b) in spans) {
+      final x0 = a * w;
+      final x1 = max(x0 + 2, b * w);
+      canvas.drawRRect(RRect.fromLTRBR(x0, cy - 4, x1, cy + 4, const Radius.circular(2)), span);
+    }
+    for (final (f, c) in marks) {
+      final p = Offset(f * w, cy);
+      canvas.drawCircle(p, 6, Paint()..color = c.withValues(alpha: 0.35));
+      canvas.drawCircle(p, 3.6, Paint()..color = c);
+    }
+    for (var h = 1; h < 24; h++) {
+      final x = w * h / 24;
+      canvas.drawLine(Offset(x, cy + 6), Offset(x, cy + (h % 6 == 0 ? 10 : 8)), Paint()
+        ..color = Colors.white.withValues(alpha: h % 6 == 0 ? 0.5 : 0.22)
+        ..strokeWidth = 1);
+    }
+    // Cabezal.
+    final hx = head * w;
+    canvas.drawLine(Offset(hx, -2), Offset(hx, size.height + 2), Paint()
+      ..color = personColor.withValues(alpha: 0.4)
+      ..strokeWidth = 6
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawLine(Offset(hx, -2), Offset(hx, size.height + 2), Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round);
+    if (loading) {
+      canvas.drawCircle(Offset(hx, cy), 5, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TimelinePainter old) =>
+      old.head != head || old.spans.length != spans.length || old.marks.length != marks.length || old.loading != loading;
+}

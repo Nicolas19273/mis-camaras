@@ -4,6 +4,7 @@ import '../models/profile.dart';
 import '../services/app_store.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import '../widgets/ambient.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/update_sheet.dart';
@@ -151,7 +152,9 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
                 .where((p) => '${p.name} ${p.address ?? ''} ${p.contact ?? ''}'.toLowerCase().contains(q))
                 .toList();
 
-        return Scaffold(
+        return AmbientBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             bottom: false,
             child: CustomScrollView(
@@ -238,6 +241,7 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Nuevo cliente', style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
+        ),
         );
       },
     );

@@ -244,7 +244,9 @@ void main() {
 
       await tester.pumpWidget(MisCamarasApp(store: store, updates: UpdateService()));
       await binding.convertFlutterSurfaceToImage();
-      await espera(1500);
+      await espera(900);
+      await captura('bienvenida');
+      await espera(2600);
 
       // ------------------------------------------------------------ recorrido
       await paso('lista de clientes', () async {
@@ -476,6 +478,17 @@ void main() {
         }
       }
 
+      Future<void> subirInicio2() async {
+        for (var i = 0; i < 3; i++) {
+          final lista = find.byType(Scrollable);
+          if (lista.evaluate().isEmpty) break;
+          try {
+            await tester.drag(lista.first, const Offset(0, 900), warnIfMissed: false);
+          } catch (_) {}
+          await espera(300);
+        }
+      }
+
       await paso('patentes', () async {
         await subirInicio();
         if (!await tocar(find.text('Patentes'), nota: 'Patentes')) return;
@@ -495,14 +508,28 @@ void main() {
       await paso('resumen del día', () async {
         await subirInicio();
         if (!await tocar(find.text('Resumen del día'), nota: 'Resumen')) return;
-        await espera(9000);
+        await espera(16000);
         await captura('resumen');
         await bajar();
-        await espera(3000);
+        await espera(4000);
         await captura('resumen-abajo');
-        if (await tocar(find.byIcon(Icons.play_circle_outline_rounded), nota: 'un movimiento')) {
-          await espera(5000);
+        await subirInicio2();
+        if (await tocar(find.textContaining('Personas ·'), nota: 'filtro Personas')) {
+          await espera(1500);
+          await captura('resumen-personas');
+          await tocar(find.textContaining('Animales ·'), nota: 'filtro Animales');
+          await espera(1500);
+          await captura('resumen-animales');
+          await tocar(find.textContaining('Todo ·'), nota: 'filtro Todo');
+        }
+        final jugar = find.byIcon(Icons.play_arrow_rounded).evaluate().isNotEmpty
+            ? find.byIcon(Icons.play_arrow_rounded)
+            : find.byIcon(Icons.play_circle_outline_rounded);
+        if (await tocarVisible(jugar, nota: 'un movimiento')) {
+          await espera(3800);
           await captura('reproduccion');
+          await espera(4000);
+          await captura('reproduccion-seguimiento');
           await atras();
         }
         await atras();

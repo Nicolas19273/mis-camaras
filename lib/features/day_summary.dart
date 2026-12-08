@@ -10,6 +10,8 @@ import '../recording/recording.dart';
 import '../recording/recording_api.dart';
 import '../services/camera_http.dart';
 import '../services/frame_cache.dart';
+import 'detection.dart';
+import 'detector.dart';
 
 /// Un movimiento grabado (o, si no hay movimientos marcados, una hora del día).
 class MotionEvent {
@@ -213,33 +215,84 @@ List<MotionEvent> hourlySamples(CameraRef camera, DateTime day, {DateTime? now})
   return out.reversed.toList();
 }
 
-/// Saca una foto de lo grabado en un momento (para las miniaturas).
-/// De a dos a la vez, y se guardan para no pedirlas de nuevo.
+/// Foto de un movimiento y lo que se vio en ella.
+class EventAnalysis {
+  const EventAnalysis(this.thumb, this.finding);
+
+  final Uint8List? thumb;
+
+  /// null = no se pudo revisar (sin detector o sin foto).
+  final Finding? finding;
+
+  static const none = EventAnalysis(null, null);
+}
+
+/// Saca fotos de lo grabado en cada movimiento y busca personas y animales.
+/// Toma dos cuadros (al empezar y unos segundos después) y se queda con el
+/// que muestra más. Todo queda guardado para no repetirlo.
 class EventThumbs {
   EventThumbs._();
   static final instance = EventThumbs._();
 
   static const _parallel = 2;
   final _queue = <_Job>[];
+  final _jobs = <String, _Job>{};
   int _running = 0;
 
-  Future<Uint8List?> get(MotionEvent e) async {
+  /// Solo la foto (compatibilidad).
+  Future<Uint8List?> get(MotionEvent e) async => (await analyze(e, priority: true)).thumb;
+
+  /// Foto + detecciones. Con [priority] pasa adelante en la fila (lo que está en pantalla).
+  Future<EventAnalysis> analyze(MotionEvent e, {bool priority = false}) async {
+    final pending = _jobs[e.key];
+    if (pending != null) {
+      if (priority && _queue.remove(pending)) _queue.insert(0, pending);
+      return pending.done.future;
+    }
+    await FindingStore.instance.load();
+    final known = FindingStore.instance.peek(e.key);
     final cached = await FrameCache.instance.get(e.key);
-    if (cached != null) return cached;
+    final detector = await Detector.instance.ready;
+    if (cached != null && (known != null || !detector)) return EventAnalysis(cached, known);
+    if (cached != null) {
+      // Foto ya guardada (de antes): solo falta revisarla.
+      final f = await Detector.instance.detectImage(cached);
+      if (f != null) FindingStore.instance.put(e.key, f);
+      return EventAnalysis(cached, f);
+    }
     final src = recordingSourceOf(e.camera);
-    if (src == null) return null;
-    final job = _Job(e.key, playbackUrl(src.device, src.channel, e.start.add(const Duration(seconds: 2))));
-    _queue.add(job);
+    if (src == null) return EventAnalysis.none;
+    final again = _jobs[e.key];
+    if (again != null) return again.done.future;
+    final job = _Job(
+      e.key,
+      playbackUrl(src.device, src.channel, e.start.add(const Duration(seconds: 2))),
+      twoFrames: e.hourly || e.duration.inSeconds >= 5,
+      detect: detector,
+    );
+    _jobs[e.key] = job;
+    priority ? _queue.insert(0, job) : _queue.add(job);
     _pump();
     return job.done.future;
   }
 
   /// Ya no se necesita (la miniatura salió de la pantalla).
   void cancel(MotionEvent e) {
-    for (final j in _queue.where((j) => j.key == e.key)) {
-      if (!j.done.isCompleted) j.done.complete(null);
+    final j = _jobs[e.key];
+    if (j != null && _queue.remove(j)) _finish(j, EventAnalysis.none);
+  }
+
+  /// Olvida lo que está en espera (se cambió de día o se cerró el resumen).
+  void cancelQueued() {
+    for (final j in [..._queue]) {
+      _finish(j, EventAnalysis.none);
     }
-    _queue.removeWhere((j) => j.key == e.key);
+    _queue.clear();
+  }
+
+  void _finish(_Job j, EventAnalysis a) {
+    _jobs.remove(j.key);
+    if (!j.done.isCompleted) j.done.complete(a);
   }
 
   void _pump() {
@@ -257,6 +310,7 @@ class EventThumbs {
     final player = Player();
     // La salida de video hace falta para poder sacar la foto.
     VideoController(player);
+    final shots = <Uint8List>[];
     try {
       final dynamic platform = player.platform;
       try {
@@ -270,24 +324,48 @@ class EventThumbs {
       while ((player.state.width ?? 0) == 0 && DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 200));
       }
-      Uint8List? bytes;
       if ((player.state.width ?? 0) > 0) {
         await Future<void>.delayed(const Duration(milliseconds: 700));
-        bytes = await player.screenshot();
+        final a = await player.screenshot();
+        if (a != null && a.isNotEmpty) shots.add(a);
+        if (job.twoFrames) {
+          await Future<void>.delayed(const Duration(milliseconds: 2600));
+          final b = await player.screenshot();
+          if (b != null && b.isNotEmpty) shots.add(b);
+        }
       }
-      if (bytes != null && bytes.isNotEmpty) await FrameCache.instance.save(job.key, bytes);
-      if (!job.done.isCompleted) job.done.complete(bytes);
     } catch (_) {
-      if (!job.done.isCompleted) job.done.complete(null);
     } finally {
       await player.dispose();
     }
+    if (shots.isEmpty) {
+      _finish(job, EventAnalysis.none);
+      return;
+    }
+    var pick = 0;
+    Finding? finding;
+    if (job.detect) {
+      final found = <Finding?>[];
+      for (final shot in shots) {
+        found.add(await Detector.instance.detectImage(shot));
+      }
+      if (found.any((f) => f != null)) {
+        final list = [for (final f in found) f ?? Finding.empty];
+        pick = bestFrame(list);
+        finding = list[pick];
+        FindingStore.instance.put(job.key, finding);
+      }
+    }
+    await FrameCache.instance.save(job.key, shots[pick]);
+    _finish(job, EventAnalysis(shots[pick], finding));
   }
 }
 
 class _Job {
-  _Job(this.key, this.url);
+  _Job(this.key, this.url, {required this.twoFrames, required this.detect});
   final String key;
   final String url;
-  final done = Completer<Uint8List?>();
+  final bool twoFrames;
+  final bool detect;
+  final done = Completer<EventAnalysis>();
 }

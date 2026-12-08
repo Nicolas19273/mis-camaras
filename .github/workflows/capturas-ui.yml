@@ -47,7 +47,10 @@ jobs:
           cd app
           flutter pub add media_kit media_kit_video media_kit_libs_video \
             shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0" \
-            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4"
+            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4" tflite_flutter
+
+          # Detector de personas y animales (modelo + etiquetas en assets/models/).
+          bash ../scripts/bajar_modelo.sh
 
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml
@@ -97,11 +100,28 @@ jobs:
           mkdir -p mediamtx && tar -xzf mediamtx.tar.gz -C mediamtx
           nohup ./mediamtx/mediamtx capturas/mediamtx.yml > mediamtx.log 2>&1 &
           sleep 2
-          nohup ffmpeg -nostdin -re -f lavfi -i "testsrc2=size=1280x720:rate=15" \
-            -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -g 30 -pix_fmt yuv420p \
-            -f rtsp rtsp://127.0.0.1:8554/fuente > ffmpeg.log 2>&1 &
-          # Foto "HD" de la cámara simulada (para la Foto HD con lupa).
-          ffmpeg -nostdin -loglevel error -f lavfi -i "testsrc2=size=2560x1440" -frames:v 1 capturas/foto.jpg
+          # Escena con personas (playa) y perros, para probar el detector.
+          BASE=https://raw.githubusercontent.com/tensorflow/models/master/research/object_detection/test_images
+          curl -fsSL -o playa.jpg $BASE/image2.jpg || true
+          curl -fsSL -o perros.jpg $BASE/image1.jpg || true
+          if [ -s playa.jpg ] && [ -s perros.jpg ]; then
+            ffmpeg -nostdin -loglevel error -i playa.jpg -i perros.jpg -filter_complex \
+              "[0:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[a];[1:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[b];[a][b]hstack=inputs=2" \
+              -frames:v 1 escena.png
+          fi
+          if [ -s escena.png ]; then
+            echo "Video de prueba: escena con personas y perros"
+            nohup ffmpeg -nostdin -re -loop 1 -framerate 15 -i escena.png \
+              -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -g 30 -pix_fmt yuv420p \
+              -f rtsp rtsp://127.0.0.1:8554/fuente > ffmpeg.log 2>&1 &
+            ffmpeg -nostdin -loglevel error -i escena.png -vf scale=2560:1440 -frames:v 1 capturas/foto.jpg
+          else
+            nohup ffmpeg -nostdin -re -f lavfi -i "testsrc2=size=1280x720:rate=15" \
+              -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -g 30 -pix_fmt yuv420p \
+              -f rtsp rtsp://127.0.0.1:8554/fuente > ffmpeg.log 2>&1 &
+            # Foto "HD" de la cámara simulada (para la Foto HD con lupa).
+            ffmpeg -nostdin -loglevel error -f lavfi -i "testsrc2=size=2560x1440" -frames:v 1 capturas/foto.jpg
+          fi
           nohup python3 capturas/isapi_simulado.py 8080 > isapi.log 2>&1 &
           sleep 5
           ffprobe -v error -rtsp_transport tcp -show_entries stream=codec_name,width,height \

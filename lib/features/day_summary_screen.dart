@@ -8,6 +8,9 @@ import '../theme.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/ui_kit.dart';
 import 'day_summary.dart';
+import 'detection.dart';
+import 'detection_view.dart';
+import 'detector.dart';
 import 'playback_screen.dart';
 
 const _violet = Color(0xFF9B8CFF);
@@ -35,6 +38,12 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   final _errors = <String>[];
   int? _hour;
   int _search = 0;
+
+  /// Lo que se vio en cada movimiento (null = no se pudo revisar).
+  final _found = <String, Finding?>{};
+  final _checked = <String>{};
+  _Filter _filter = _Filter.all;
+  bool? _detector;
 
   static DateTime _today() {
     final n = DateTime.now();
@@ -64,17 +73,48 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     final init = widget.initialCamera;
     if (init != null) _cameraKey = _key(init);
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    Detector.instance.ready.then((ok) {
+      if (mounted) setState(() => _detector = ok);
+    });
   }
+
+  @override
+  void dispose() {
+    EventThumbs.instance.cancelQueued();
+    super.dispose();
+  }
+
+  /// Revisa en orden (lo más nuevo primero) todos los movimientos encontrados.
+  void _analyze(List<MotionEvent> list, int id) {
+    for (final e in list) {
+      EventThumbs.instance.analyze(e).then((a) {
+        if (!mounted || id != _search) return;
+        setState(() {
+          _found[e.key] = a.finding;
+          _checked.add(e.key);
+        });
+      });
+    }
+  }
+
+  bool _matches(MotionEvent e) => switch (_filter) {
+        _Filter.all => true,
+        _Filter.persons => _found[e.key]?.hasPerson ?? false,
+        _Filter.animals => _found[e.key]?.hasAnimal ?? false,
+      };
 
   Future<void> _run() async {
     final id = ++_search;
     final cams = _cameras.where((c) => _cameraKey == null || _key(c) == _cameraKey).toList();
+    EventThumbs.instance.cancelQueued();
     setState(() {
       _events = [];
       _hourly = false;
       _loading = true;
       _errors.clear();
       _hour = null;
+      _found.clear();
+      _checked.clear();
     });
     final from = _day;
     final isToday = _day == _today();
@@ -86,6 +126,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
         final found = await findMotion(cams[i], from, to);
         if (id != _search || !mounted) return;
         setState(() => _events = [..._events, ...found]..sort((a, b) => b.start.compareTo(a.start)));
+        _analyze([...found]..sort((a, b) => b.start.compareTo(a.start)), id);
       } catch (e) {
         if (id == _search && mounted) setState(() => _errors.add('${cams[i].label}: ${_friendly(e)}'));
       }
@@ -98,6 +139,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
         _events = hourlySamples(cam, _day);
         _hourly = true;
       });
+      _analyze(_events, id);
     }
     setState(() => _loading = false);
   }
@@ -125,8 +167,24 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final cams = _cameras;
-    final shown = _hour == null ? _events : _events.where((e) => e.start.hour == _hour).toList();
-    final hours = perHour(_events);
+    final shown = _events.where((e) => (_hour == null || e.start.hour == _hour) && _matches(e)).toList();
+    final persons = _events.where((e) => _found[e.key]?.hasPerson ?? false).length;
+    final animals = _events.where((e) => _found[e.key]?.hasAnimal ?? false).length;
+    final checking = _detector == true && _checked.length < _events.length;
+    // Gráfico: cada movimiento cuenta una vez (persona > animal > otro).
+    final pH = List.filled(24, 0), aH = List.filled(24, 0), oH = List.filled(24, 0);
+    for (final e in _events) {
+      final f = _found[e.key];
+      final h = e.start.hour;
+      if (f?.hasPerson ?? false) {
+        pH[h]++;
+      } else if (f?.hasAnimal ?? false) {
+        aH[h]++;
+      } else if (!e.hourly) {
+        oH[h]++;
+      }
+    }
+    final hours = [for (var h = 0; h < 24; h++) pH[h] + aH[h] + oH[h]];
     final peak = hours.every((h) => h == 0) ? null : hours.indexOf(hours.reduce((a, b) => a > b ? a : b));
 
     // Lista: encabezado por hora + movimientos.
@@ -250,27 +308,86 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                                           Text(
                                             _loading
                                                 ? _progress
-                                                : peak == null
-                                                    ? '${_dayLabel()} · sin movimientos marcados'
-                                                    : '${_dayLabel()} · más actividad a las ${peak.toString().padLeft(2, '0')}:00',
+                                                : checking
+                                                    ? 'Buscando personas y animales… ${_checked.length} de ${_events.length}'
+                                                    : peak == null
+                                                        ? '${_dayLabel()} · sin movimientos marcados'
+                                                        : '${_dayLabel()} · más actividad a las ${peak.toString().padLeft(2, '0')}:00',
                                             style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
                                           ),
                                         ],
                                       ),
                                     ),
-                                    if (_loading) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    if (_loading || checking)
+                                      const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                                   ],
                                 ),
+                                if (_detector == true) ...[
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      Expanded(child: _CountBox(icon: Icons.person_rounded, color: personColor, count: persons, label: 'con personas')),
+                                      const SizedBox(width: 10),
+                                      Expanded(child: _CountBox(icon: Icons.pets_rounded, color: animalColor, count: animals, label: 'con animales')),
+                                    ],
+                                  ),
+                                  if (checking) ...[
+                                    const SizedBox(height: 10),
+                                    GlowBar(value: _events.isEmpty ? 0 : _checked.length / _events.length, color: _violet, height: 5),
+                                  ],
+                                ],
                                 const SizedBox(height: 14),
-                                _HourChart(
-                                  hours: hours,
+                                _ActivityChart(
+                                  person: pH,
+                                  animal: aH,
+                                  other: oH,
                                   selected: _hour,
+                                  showOther: !_hourly,
                                   onTap: (h) => setState(() => _hour = _hour == h ? null : h),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                        if (_detector == true && _events.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final (f, label, icon, color, n) in [
+                                  (_Filter.all, 'Todo', Icons.all_inclusive_rounded, _violet, _events.length),
+                                  (_Filter.persons, 'Personas', Icons.person_rounded, personColor, persons),
+                                  (_Filter.animals, 'Animales', Icons.pets_rounded, animalColor, animals),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      avatar: Icon(icon, size: 16, color: _filter == f ? color : AppColors.textMuted),
+                                      label: Text('$label · $n'),
+                                      selected: _filter == f,
+                                      selectedColor: color.withValues(alpha: 0.18),
+                                      side: BorderSide(color: _filter == f ? color.withValues(alpha: 0.7) : AppColors.border),
+                                      onSelected: (_) => setState(() => _filter = f),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (_detector == false)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: GlowCard(
+                              color: AppColors.connecting,
+                              padding: const EdgeInsets.all(12),
+                              child: Text(
+                                'No se pudo cargar el detector de personas y animales en este teléfono. '
+                                'Los movimientos se ven igual, sin las cajas.${Detector.instance.error != null ? '\n(${Detector.instance.error})' : ''}',
+                                style: const TextStyle(fontSize: 12.5, height: 1.4),
+                              ),
+                            ),
+                          ),
                         if (_hourly && !_loading)
                           Padding(
                             padding: const EdgeInsets.only(top: 10),
@@ -311,6 +428,21 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                       child: Text('No hay nada grabado en ese día.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
                     ),
                   ),
+                if (_events.isNotEmpty && shown.isEmpty && _filter != _Filter.all)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                        checking
+                            ? 'Revisando los movimientos… van apareciendo aquí.'
+                            : _filter == _Filter.persons
+                                ? 'No se vieron personas ${_hour == null ? 'este día' : 'a esa hora'}.'
+                                : 'No se vieron animales ${_hour == null ? 'este día' : 'a esa hora'}.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                   sliver: SliverList.builder(
@@ -349,43 +481,122 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   }
 }
 
-/// Barras de las 24 horas (se tocan para ver solo esa hora).
-class _HourChart extends StatelessWidget {
-  const _HourChart({required this.hours, required this.selected, required this.onTap});
+enum _Filter { all, persons, animals }
 
-  final List<int> hours;
-  final int? selected;
-  final ValueChanged<int> onTap;
+class _CountBox extends StatelessWidget {
+  const _CountBox({required this.icon, required this.color, required this.count, required this.label});
+
+  final IconData icon;
+  final Color color;
+  final int count;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final maxV = hours.fold<int>(0, (a, b) => a > b ? a : b);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 8),
+          AnimatedCount(count, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gráfico de actividad: barras de las 24 horas, apiladas por lo que se vio
+/// (personas, animales, otro movimiento). Se tocan para ver solo esa hora.
+class _ActivityChart extends StatelessWidget {
+  const _ActivityChart({
+    required this.person,
+    required this.animal,
+    required this.other,
+    required this.selected,
+    required this.onTap,
+    this.showOther = true,
+  });
+
+  final List<int> person;
+  final List<int> animal;
+  final List<int> other;
+  final int? selected;
+  final ValueChanged<int> onTap;
+  final bool showOther;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = [for (var h = 0; h < 24; h++) person[h] + animal[h] + other[h]];
+    final maxV = totals.fold<int>(0, (a, b) => a > b ? a : b);
+    Widget legend(Color c, String t) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 9, height: 9, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 5),
+            Text(t, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          ],
+        );
     return Column(
       children: [
         SizedBox(
-          height: 70,
+          height: 84,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (var h = 0; h < 24; h++)
                 Expanded(
                   child: GestureDetector(
-                    onTap: hours[h] == 0 ? null : () => onTap(h),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: totals[h] == 0 ? null : () => onTap(h),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 1.2),
                       child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: maxV == 0 ? 0 : hours[h] / maxV),
+                        tween: Tween(begin: 0, end: maxV == 0 ? 0 : totals[h] / maxV),
                         duration: Duration(milliseconds: 500 + h * 20),
                         curve: Curves.easeOutCubic,
-                        builder: (context, v, _) => Container(
-                          height: 4 + 66 * v,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(3),
-                            color: hours[h] == 0
-                                ? AppColors.surfaceHigh
-                                : (selected == null || selected == h ? _violet : _violet.withValues(alpha: 0.35)),
-                          ),
-                        ),
+                        builder: (context, v, _) {
+                          final dim = selected != null && selected != h;
+                          final full = 80 * v;
+                          Widget seg(int n, Color c, {bool top = false, bool bottom = false}) => n == 0 || totals[h] == 0
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  height: full * n / totals[h],
+                                  decoration: BoxDecoration(
+                                    color: dim ? c.withValues(alpha: 0.3) : c,
+                                    borderRadius: BorderRadius.vertical(
+                                      top: top ? const Radius.circular(3) : Radius.zero,
+                                      bottom: bottom ? const Radius.circular(3) : Radius.zero,
+                                    ),
+                                    boxShadow: dim || n == 0 ? null : [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 6)],
+                                  ),
+                                );
+                          if (totals[h] == 0) {
+                            return Container(
+                              height: 4,
+                              decoration: BoxDecoration(color: AppColors.surfaceHigh, borderRadius: BorderRadius.circular(3)),
+                            );
+                          }
+                          final parts = [(other[h], _violet), (animal[h], animalColor), (person[h], personColor)]
+                              .where((p) => p.$1 > 0)
+                              .toList();
+                          return Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              for (var i = 0; i < parts.length; i++)
+                                seg(parts[i].$1, parts[i].$2, top: i == 0, bottom: i == parts.length - 1),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -402,6 +613,17 @@ class _HourChart extends StatelessWidget {
             Text('12 h', style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
             Text('18 h', style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
             Text('23 h', style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          children: [
+            legend(personColor, 'Personas'),
+            legend(animalColor, 'Animales'),
+            if (showOther) legend(_violet, 'Otro movimiento'),
           ],
         ),
       ],
@@ -421,25 +643,21 @@ class _EventTile extends StatefulWidget {
 
 class _EventTileState extends State<_EventTile> {
   Uint8List? _thumb;
+  Finding? _finding;
   bool _done = false;
 
   @override
   void initState() {
     super.initState();
-    EventThumbs.instance.get(widget.event).then((b) {
+    EventThumbs.instance.analyze(widget.event, priority: true).then((a) {
       if (mounted) {
         setState(() {
-          _thumb = b;
+          _thumb = a.thumb;
+          _finding = a.finding;
           _done = true;
         });
       }
     });
-  }
-
-  @override
-  void dispose() {
-    if (!_done) EventThumbs.instance.cancel(widget.event);
-    super.dispose();
   }
 
   @override
@@ -449,49 +667,108 @@ class _EventTileState extends State<_EventTile> {
     final t = '${two(e.start.hour)}:${two(e.start.minute)}:${two(e.start.second)}';
     final secs = e.duration.inSeconds;
     final dur = secs < 60 ? '$secs s' : '${secs ~/ 60} min ${secs % 60} s';
-    return GlowCard(
-      onTap: widget.onTap,
-      padding: const EdgeInsets.all(8),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 132,
-              height: 74,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: _thumb != null
-                    ? Image.memory(_thumb!, key: const ValueKey('img'), fit: BoxFit.cover, width: 132, height: 74, cacheWidth: 300)
-                    : Container(
-                        key: const ValueKey('ph'),
-                        color: AppColors.surfaceHigh,
-                        child: Center(
-                          child: _done
-                              ? const Icon(Icons.image_not_supported_outlined, color: AppColors.textMuted)
-                              : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+    final f = _finding;
+    final big = _thumb != null && f != null && f.any;
+    final tint = !big ? null : (f!.hasPerson ? personColor : animalColor);
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: big
+          ? GlowCard(
+              onTap: widget.onTap,
+              color: tint,
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Stack(
+                    children: [
+                      DetectionImage(bytes: _thumb!, finding: f!, radius: 12),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(30)),
+                          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(e.camera.label,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted)),
+                        ),
+                        if (!e.hourly) Pill(icon: Icons.timer_outlined, text: dur, color: _violet),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FindingPills(finding: f!)),
+                  const SizedBox(height: 2),
+                ],
+              ),
+            )
+          : GlowCard(
+              onTap: widget.onTap,
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 132,
+                      height: 74,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: _thumb != null
+                            ? Image.memory(_thumb!, key: const ValueKey('img'), fit: BoxFit.cover, width: 132, height: 74, cacheWidth: 300)
+                            : Container(
+                                key: const ValueKey('ph'),
+                                color: AppColors.surfaceHigh,
+                                child: Center(
+                                  child: _done
+                                      ? const Icon(Icons.image_not_supported_outlined, color: AppColors.textMuted)
+                                      : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(e.camera.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted)),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            if (!e.hourly) Pill(icon: Icons.timer_outlined, text: dur, color: _violet),
+                            if (_done && f != null && !f.any) const Pill(text: 'Sin personas ni animales', color: AppColors.textMuted),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.play_circle_outline_rounded, color: _violet, size: 30),
+                  const SizedBox(width: 6),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, fontFeatures: [])),
-                const SizedBox(height: 2),
-                Text(e.camera.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted)),
-                const SizedBox(height: 4),
-                if (!e.hourly) Pill(icon: Icons.timer_outlined, text: dur, color: _violet),
-              ],
-            ),
-          ),
-          const Icon(Icons.play_circle_outline_rounded, color: _violet, size: 30),
-          const SizedBox(width: 6),
-        ],
-      ),
     );
   }
 }

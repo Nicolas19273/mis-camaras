@@ -8,6 +8,7 @@ import '../services/app_store.dart';
 import '../services/nvr_channels.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import '../widgets/ambient.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/text_prompt.dart';
 import '../guide/guide_home_screen.dart';
@@ -189,9 +190,11 @@ class ClientScreen extends StatelessWidget {
           _Tool(Icons.videocam_outlined, 'Ver en vivo', 'Mosaico de cámaras', () => onGoTo(0), color: AppColors.live),
         ];
 
-        return Scaffold(
+        return AmbientBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             toolbarHeight: 64,
             titleSpacing: 4,
@@ -407,6 +410,7 @@ class ClientScreen extends StatelessWidget {
                 ),
             ],
           ),
+        ),
         );
       },
     );

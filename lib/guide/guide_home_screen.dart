@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/ambient.dart';
 import 'guide_art.dart';
 import 'guide_content.dart';
 import 'guide_screen.dart';
@@ -58,9 +59,11 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final client = widget.store.activeProfile;
-    return Scaffold(
+    return AmbientBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         title: const Text('Guía de configuración'),
       ),
@@ -201,7 +204,8 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
           ),
         ],
       ),
-    );
+    ),
+        );
   }
 }
 

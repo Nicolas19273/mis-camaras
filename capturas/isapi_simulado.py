@@ -74,18 +74,22 @@ def pista(numero: int) -> str:
 
 
 def busqueda(cuerpo: str) -> str:
+    """Varios movimientos cortos en la última hora (como un NVR con detección)."""
     fin = datetime.utcnow() - timedelta(minutes=2)
-    inicio = fin - timedelta(hours=1)
     pista_id = "101"
     if "<trackID>" in cuerpo:
         pista_id = cuerpo.split("<trackID>")[1].split("</trackID>")[0]
-    item = (f"<searchMatchItem><sourceID>demo</sourceID><trackID>{pista_id}</trackID>"
-            f"<timeSpan><startTime>{inicio:%Y-%m-%dT%H:%M:%SZ}</startTime><endTime>{fin:%Y-%m-%dT%H:%M:%SZ}</endTime></timeSpan>"
-            "<mediaSegmentDescriptor><contentType>video</contentType><codecType>H.264-BP</codecType>"
-            "<playbackURI>rtsp://demo</playbackURI></mediaSegmentDescriptor></searchMatchItem>")
+    items = ""
+    for k in range(5):
+        fin_k = fin - timedelta(minutes=9 * k)
+        inicio_k = fin_k - timedelta(seconds=25 + 7 * k)
+        items += (f"<searchMatchItem><sourceID>demo</sourceID><trackID>{pista_id}</trackID>"
+                  f"<timeSpan><startTime>{inicio_k:%Y-%m-%dT%H:%M:%SZ}</startTime><endTime>{fin_k:%Y-%m-%dT%H:%M:%SZ}</endTime></timeSpan>"
+                  "<mediaSegmentDescriptor><contentType>video</contentType><codecType>H.264-BP</codecType>"
+                  "<playbackURI>rtsp://demo</playbackURI></mediaSegmentDescriptor></searchMatchItem>")
     return (f'<?xml version="1.0" encoding="UTF-8"?><CMSearchResult {XMLNS}><searchID>demo</searchID>'
             "<responseStatus>true</responseStatus><responseStatusStrg>OK</responseStatusStrg>"
-            f"<numOfMatches>1</numOfMatches><matchList>{item}</matchList></CMSearchResult>")
+            f"<numOfMatches>5</numOfMatches><matchList>{items}</matchList></CMSearchResult>")
 
 
 def canales_ip() -> str:
