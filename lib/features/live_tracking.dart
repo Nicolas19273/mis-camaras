@@ -3,7 +3,11 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
 import '../ptz/ptz.dart';
+import '../widgets/live_video.dart' show configureForRtsp;
 import 'detection.dart';
 import 'detector.dart';
 
@@ -310,5 +314,49 @@ class LiveTracker {
   void stop() {
     _stop = true;
     _tracker.clear();
+  }
+}
+
+/// Video liviano (calidad SD) solo para buscar personas, sin mostrarlo.
+/// Sacar cuadros del video HD a pantalla completa pesa unas 6 veces más y
+/// hacía que la imagen se trabara mientras se seguía a alguien.
+class SubStreamFeed {
+  SubStreamFeed(this.url);
+
+  final String url;
+  final Player _player = Player();
+  late final VideoController _controller = VideoController(_player);
+  bool _opened = false;
+  bool _disposed = false;
+
+  Future<void> open() async {
+    if (_opened || _disposed) return;
+    _opened = true;
+    _controller; // la salida de video hace falta para sacar cuadros
+    await configureForRtsp(_player);
+    if (_disposed) return;
+    await _player.setVolume(0);
+    await _player.open(Media(url));
+  }
+
+  /// Cuadro actual en BGRA (o null si todavía no llega video).
+  Future<(Uint8List, int, int)?> grab() async {
+    if (_disposed) return null;
+    final w = _player.state.width ?? 0;
+    final h = _player.state.height ?? 0;
+    if (w == 0 || h == 0) return null;
+    try {
+      final raw = await _player.screenshot(format: null);
+      if (raw == null || raw.length < w * h * 4) return null;
+      return (raw, w, h);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _player.dispose();
   }
 }

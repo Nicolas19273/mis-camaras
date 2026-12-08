@@ -66,6 +66,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   /// La imagen anterior que sigue a la vista mientras conecta la nueva
   /// (por ejemplo, SD mientras carga HD).
   PooledStream? _preview;
+  StreamSubscription<int?>? _previewSub;
   Timer? _previewTimer;
 
   Player get _player => _stream.player;
@@ -113,14 +114,24 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
       return;
     }
 
-    // Mientras conecta, la misma cámara en otra calidad si está tibia.
+    // Mientras conecta, la misma cámara en SD: si está tibia se ve al
+    // instante; si no, se abre igual (la SD llega antes que la HD, sobre todo
+    // si la cámara manda pocos cuadros completos, como con H.265+).
     final preview = widget.previewUrl;
     if (preview != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_disposed || _hasVideo || _preview != null) return;
-        if (!StreamPool.instance.hasWarm(preview)) return;
+        final warm = StreamPool.instance.hasWarm(preview);
         final p = StreamPool.instance.acquire(preview);
         p.player.setVolume(0);
+        if (!warm) {
+          _configureForRtsp(p.player).then((_) {
+            if (!p.disposed && !_disposed && !_hasVideo) p.player.open(Media(preview));
+          });
+        }
+        _previewSub = p.player.stream.width.listen((_) {
+          if (mounted) setState(() {});
+        });
         setState(() => _preview = p);
       });
     }
@@ -218,6 +229,8 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     _previewTimer = Timer(const Duration(milliseconds: 400), () {
       final p = _preview;
       if (p == null || _disposed) return;
+      _previewSub?.cancel();
+      _previewSub = null;
       setState(() => _preview = null);
       StreamPool.instance.release(p, keep: true);
     });
@@ -355,6 +368,13 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     }
   }
 
+  /// Proporción del video que se está viendo (ancho / alto), si ya llegó.
+  double? get videoAspect {
+    final w = _player.state.width ?? 0;
+    final h = _player.state.height ?? 0;
+    return w > 0 && h > 0 ? w / h : null;
+  }
+
   /// Cuadro actual sin comprimir (BGRA), con su ancho y alto: para buscar
   /// personas en vivo sin el costo de armar un JPEG.
   Future<(Uint8List, int, int)?> rawFrame() async {
@@ -386,6 +406,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     _frameTimer?.cancel();
     _previewTimer?.cancel();
     _detach();
+    _previewSub?.cancel();
     final p = _preview;
     if (p != null) StreamPool.instance.release(p, keep: true);
     // Si se estaba viendo bien, queda tibia un rato por si se vuelve a ella.
@@ -397,8 +418,9 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final preview = _preview;
     final frame = _frame;
-    final showFrame = !_hasVideo && preview == null && frame != null;
-    final covered = showFrame || (!_hasVideo && preview != null);
+    final previewLive = preview != null && preview.hasVideo;
+    final showFrame = !_hasVideo && !previewLive && frame != null;
+    final covered = showFrame || (!_hasVideo && previewLive);
 
     return Stack(
       fit: StackFit.expand,
@@ -484,6 +506,9 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
 /// - Sin caché: menos retraso respecto a la realidad.
 /// - Timeout de red de 10 s para detectar cortes.
 /// Si quieres ajustar latencia o estabilidad, este es el lugar.
+/// Ajustes de baja demora para RTSP (también los usa el seguimiento).
+Future<void> configureForRtsp(Player player) => _configureForRtsp(player);
+
 Future<void> _configureForRtsp(Player player) async {
   // Se usa "dynamic" para no depender del nombre interno de la clase
   // del reproductor nativo, que puede cambiar entre versiones.

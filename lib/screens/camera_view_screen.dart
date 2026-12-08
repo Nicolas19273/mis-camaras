@@ -73,6 +73,7 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   // Seguimiento en vivo.
   FollowMode _follow = FollowMode.off;
   LiveTracker? _live;
+  SubStreamFeed? _feed;
   PtzFollower? _ptzFollower;
   final _picker = TargetPicker();
   List<TrackedBox> _tracks = const [];
@@ -97,6 +98,8 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   void _setFollow(FollowMode mode, {bool restoreHome = true}) {
     _live?.stop();
     _live = null;
+    _feed?.dispose();
+    _feed = null;
     _ptzFollower?.dispose(restore: restoreHome);
     _ptzFollower = null;
     _picker.reset();
@@ -115,11 +118,19 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
       setState(() => _ptzVisible = false);
     }
     final index = _index;
+    final cam = widget.cameras[index];
+    // Se busca en la SD (liviana); mientras no llegue, en lo que se ve.
+    final feed = SubStreamFeed(adapterFor(cam.device.brand).rtspUrl(cam.device, cam.channel, StreamQuality.sub));
+    _feed = feed;
+    feed.open();
     final live = LiveTracker(
-      cameraPrefix: _prefixOf(widget.cameras[index]),
-      grab: () async => await _videoKeys[index]?.currentState?.rawFrame(),
-      onUpdate: (tracks, aspect) {
+      cameraPrefix: _prefixOf(cam),
+      grab: () async => await feed.grab() ?? await _videoKeys[index]?.currentState?.rawFrame(),
+      onUpdate: (tracks, frameAspect) {
         if (!mounted || _live == null || index != _index) return;
+        // Las cajas van sobre el video que se ve (la SD puede tener otra proporción,
+        // pero muestra lo mismo: las cajas en 0..1 calzan igual).
+        final aspect = _videoKeys[index]?.currentState?.videoAspect ?? frameAspect;
         final target = _follow == FollowMode.zoom || _follow == FollowMode.ptz ? _picker.pick(tracks) : null;
         _ptzFollower?.update(target);
         setState(() {
@@ -313,6 +324,7 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   @override
   void dispose() {
     _live?.stop();
+    _feed?.dispose();
     _ptzFollower?.dispose();
     _hideTimer?.cancel();
     _pages.dispose();
