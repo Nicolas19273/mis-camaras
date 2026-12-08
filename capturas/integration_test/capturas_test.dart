@@ -406,6 +406,15 @@ void main() {
       });
       await paso('guía paso a paso', () async {
         await volverAlCliente(pestana: 'Inicio');
+        // La pestaña quedó abajo del paso anterior: volver arriba.
+        for (var i = 0; i < 4; i++) {
+          final lista = find.byType(Scrollable);
+          if (lista.evaluate().isEmpty) break;
+          try {
+            await tester.drag(lista.last, const Offset(0, 900), warnIfMissed: false);
+          } catch (_) {}
+          await espera(400);
+        }
         if (!await tocar(find.text('Guía paso a paso'), nota: 'banner Guía')) return;
         await espera(1500);
         await captura('guia-menu');
