@@ -47,8 +47,11 @@ class IntroOverlay extends StatefulWidget {
 }
 
 class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
-  late final AnimationController _out = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+  // "preserve": dura lo mismo aunque el teléfono tenga las animaciones reducidas.
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2100), animationBehavior: AnimationBehavior.preserve);
+  late final AnimationController _out = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 380), animationBehavior: AnimationBehavior.preserve);
   bool _leaving = false;
 
   @override
