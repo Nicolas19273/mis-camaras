@@ -132,7 +132,7 @@ void main() {
     await reloj.sincronizar();
     registrar({'tipo': 'reloj', 'diferencia_s': reloj.diferencia, 'inicio': reloj.inicio, 'largo': reloj.largo});
 
-    const equipo = Device(
+    final equipo = Device(
       id: 'sim',
       name: 'Simulada',
       brand: Brand.hikvision,
