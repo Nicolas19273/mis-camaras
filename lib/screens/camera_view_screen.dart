@@ -18,6 +18,7 @@ import '../models/device.dart';
 import '../ptz/ptz.dart';
 import '../services/app_store.dart';
 import '../services/camera_status.dart';
+import '../services/lag_guard.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/live_video.dart';
@@ -39,7 +40,15 @@ class CameraViewScreen extends StatefulWidget {
     required this.initialIndex,
     this.restoreSystemUi = true,
     this.store,
+    this.initialFollow,
+    this.initialStats = false,
   });
+
+  /// Para pruebas: empieza con este seguimiento ya prendido.
+  final FollowMode? initialFollow;
+
+  /// Empieza mostrando "Datos del video".
+  final bool initialStats;
 
   final List<CameraRef> cameras;
   final int initialIndex;
@@ -81,6 +90,9 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   double _aspect = 16 / 9;
   bool? _detector;
 
+  /// Muestra los datos del video (atraso, decodificador, cuadros por segundo).
+  late bool _stats = widget.initialStats;
+
   @override
   void initState() {
     super.initState();
@@ -90,7 +102,27 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
     Detector.instance.ready.then((ok) {
       if (mounted) setState(() => _detector = ok);
     });
+    final follow = widget.initialFollow;
+    if (follow != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _setFollow(follow);
+      });
+    }
   }
+
+  /// La HD se queda atrás una y otra vez (el teléfono o la red no dan):
+  /// se pasa a SD, que llega al día, y se avisa.
+  void _onHdStruggling() {
+    if (!mounted || _quality != StreamQuality.main) return;
+    setState(() => _quality = StreamQuality.sub);
+    _snack('La HD venía con atraso en este teléfono o red: cambié a SD para verla al día. Toca SD para volver a HD.');
+  }
+
+  /// Vigilantes del video que se ve y del que se usa para detectar.
+  List<LagGuard> _guards() => [
+        if (_videoKeys[_index]?.currentState case final v?) v.guard,
+        if (_feed?.guard case final g?) g,
+      ];
 
   String _prefixOf(CameraRef c) => 'evt:${c.device.id}#${c.channel}#';
 
@@ -187,6 +219,13 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                 option(FollowMode.off, Icons.block_rounded, 'Apagado', 'Sin cajas ni seguimiento.'),
                 const Divider(),
                 ListTile(
+                  leading: Icon(Icons.speed_rounded, color: _stats ? accent : null),
+                  title: const Text('Ver datos del video', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Atraso, decodificador y cuadros por segundo, para revisar si va al día.'),
+                  trailing: _stats ? Icon(Icons.check_circle_rounded, color: accent) : null,
+                  onTap: () => Navigator.of(ctx).pop('datos'),
+                ),
+                ListTile(
                   leading: const Icon(Icons.outbox_rounded),
                   title: const Text('Enviar a revisión', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('Foto de ahora y lo último que detectó, para mandárselo a Claude.'),
@@ -204,6 +243,8 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
       _setFollow(choice);
     } else if (choice == 'revision') {
       await _sendReview();
+    } else if (choice == 'datos') {
+      setState(() => _stats = !_stats);
     }
   }
 
@@ -225,6 +266,7 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
           'cajas_ahora': [
             for (final t in _tracks) {'l': t.label, 's': (t.score * 100).round(), 'b': t.box.toList(), 'movida': t.hasMoved},
           ],
+          'video': [for (final g in _guards()) g.toJson()],
           'registro': _live?.log ?? const [],
         }),
       }, text: 'Revisión CamPro · ${camera.label}');
@@ -413,8 +455,19 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
               onStatus: (s) {
                 if (mounted) setState(() => _statuses[i] = s);
               },
+              onStruggling: i == _index ? _onHdStruggling : null,
             ),
           ),
+
+          // Datos del video (si se pidieron en el menú de seguimiento).
+          if (_stats)
+            Positioned(
+              left: 8,
+              top: 96,
+              child: SafeArea(
+                child: IgnorePointer(child: _StatsPanel(guards: _guards)),
+              ),
+            ),
 
           // Barra superior: volver, nombre, estado y reloj.
           Positioned(
@@ -645,8 +698,10 @@ class _CameraPage extends StatefulWidget {
     this.aspect = 16 / 9,
     this.followBox,
     this.followActive = false,
+    this.onStruggling,
   });
 
+  final VoidCallback? onStruggling;
   final GlobalKey<LiveVideoState> videoKey;
   final CameraRef camera;
   final StreamQuality quality;
@@ -790,6 +845,7 @@ class _CameraPageState extends State<_CameraPage> with SingleTickerProviderState
           muted: widget.muted,
           compact: false,
           onStatus: widget.onStatus,
+          onStruggling: widget.onStruggling,
         ),
             if (tracks != null)
               IgnorePointer(child: TrackingOverlay(tracks: tracks, videoAspect: widget.aspect)),
@@ -857,6 +913,95 @@ class _ControlButton extends StatelessWidget {
                   ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Datos del video en vivo, para ver si va al día.
+class _StatsPanel extends StatefulWidget {
+  const _StatsPanel({required this.guards});
+
+  final List<LagGuard> Function() guards;
+
+  @override
+  State<_StatsPanel> createState() => _StatsPanelState();
+}
+
+class _StatsPanelState extends State<_StatsPanel> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  static String _num(String? v, {int digits = 0}) {
+    final d = double.tryParse(v ?? '');
+    return d == null ? '–' : d.toStringAsFixed(digits);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guards = widget.guards();
+    const small = TextStyle(color: Colors.white70, fontSize: 11, height: 1.35);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 300),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.62), borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (guards.isEmpty) const Text('Esperando video…', style: small),
+          for (final g in guards) ...[
+            Builder(builder: (context) {
+              final lag = g.policy.lag;
+              final color = lag < 0.5
+                  ? const Color(0xFF4ADE80)
+                  : lag < 1.5
+                      ? const Color(0xFFFBBF24)
+                      : const Color(0xFFF87171);
+              final w = g.player.state.width ?? 0, h = g.player.state.height ?? 0;
+              final hw = g.info['hwdec-current'];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${g.name}  ', style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                      TextSpan(text: 'atraso ${lag.toStringAsFixed(1)} s', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+                      if (g.policy.speed > 1) TextSpan(text: '  ⏩ ${g.policy.speed}×', style: const TextStyle(color: Colors.white)),
+                    ]),
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  Text(
+                    '${w}×$h · ${g.info['video-codec']?.split(' ').first ?? '–'} · '
+                    '${hw == null || hw.isEmpty || hw == 'no' ? 'decodifica el procesador' : 'decodifica el chip ($hw)'}',
+                    style: small,
+                  ),
+                  Text(
+                    '${_num(g.info['estimated-vf-fps'])} cuadros/s · perdidos ${g.info['frame-drop-count'] ?? '–'}'
+                    ' · saltos ${g.policy.jumps} · reconexiones ${g.policy.reconnects}'
+                    ' · peor ${g.policy.worst.toStringAsFixed(1)} s',
+                    style: small,
+                  ),
+                ],
+              );
+            }),
+            if (g != guards.last) const SizedBox(height: 6),
+          ],
+        ],
       ),
     );
   }

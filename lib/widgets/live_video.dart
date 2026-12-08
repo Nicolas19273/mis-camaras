@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../services/camera_status.dart';
 import '../services/frame_cache.dart';
+import '../services/lag_guard.dart';
 import '../services/stream_pool.dart';
 import '../theme.dart';
 
@@ -33,6 +34,7 @@ class LiveVideo extends StatefulWidget {
     this.fallbackUrl,
     this.previewUrl,
     this.cacheKey,
+    this.onStruggling,
   });
 
   final String url;
@@ -55,6 +57,10 @@ class LiveVideo extends StatefulWidget {
 
   /// Avisa cuando la cámara pasa a conectando / en vivo / sin conexión.
   final ValueChanged<LiveStatus>? onStatus;
+
+  /// Esta calidad se queda atrás una y otra vez aunque se reconecte
+  /// (el teléfono o la red no dan para ella): conviene pasar a SD.
+  final VoidCallback? onStruggling;
 
   @override
   State<LiveVideo> createState() => LiveVideoState();
@@ -101,6 +107,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _stream = StreamPool.instance.acquire(widget.url);
+    _stream.heavy = widget.previewUrl != null;
     _attach();
     _loadFrame();
 
@@ -108,7 +115,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
       // Estaba tibia: se ve al instante, sin conectar de nuevo.
       _hasVideo = true;
       _everPlayed = true;
-      _player.setVolume(widget.muted ? 0 : 100);
+      _applySound();
       _emitStatus();
       _scheduleFrames();
       return;
@@ -152,8 +159,35 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     });
   }
 
+  /// Volumen y audio según [LiveVideo.muted].
+  Future<void> _applySound() async {
+    await _player.setVolume(widget.muted ? 0 : 100);
+    if (widget.muted) {
+      await muteAudio(_player);
+    } else {
+      await unmuteAudio(_player);
+    }
+  }
+
+  /// Vigilante del atraso de lo que se está viendo (para diagnóstico).
+  LagGuard get guard => _stream.guard;
+
+  /// Se quedó atrás y no se recupera: se reconecta mostrando el último cuadro
+  /// mientras tanto (así no se ve negro).
+  Future<void> _reconnectForLag() async {
+    if (_disposed || _suspended) return;
+    final bytes = await snapshot();
+    if (_disposed) return;
+    if (bytes != null && bytes.isNotEmpty) setState(() => _frame = bytes);
+    _open();
+  }
+
   /// Escucha el reproductor actual.
   void _attach() {
+    _stream.guard
+      ..name = _stream.heavy ? 'HD' : 'SD'
+      ..onReconnect = _reconnectForLag
+      ..onStruggling = _stream.heavy ? widget.onStruggling : null;
     // Cuando llega el primer cuadro, el video tiene ancho > 0.
     _subscriptions.add(_player.stream.width.listen((width) {
       if (!mounted) return;
@@ -200,6 +234,9 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   }
 
   void _detach() {
+    _stream.guard
+      ..onReconnect = null
+      ..onStruggling = null;
     for (final s in _subscriptions) {
       s.cancel();
     }
@@ -265,7 +302,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     if (oldWidget.url != widget.url) {
       _switchTo(widget.url);
     } else if (oldWidget.muted != widget.muted) {
-      _player.setVolume(widget.muted ? 0 : 100);
+      _applySound();
     }
   }
 
@@ -280,11 +317,14 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
       if (prev != null) StreamPool.instance.release(prev, keep: true);
       _previewTimer?.cancel();
       old.player.setVolume(0);
+      muteAudio(old.player);
+      old.guard.onStruggling = null;
       _preview = old;
     } else {
       StreamPool.instance.release(old, keep: false);
     }
     _stream = StreamPool.instance.acquire(url);
+    _stream.heavy = widget.previewUrl != null;
     _attach();
     _url = url;
     _failures = 0;
@@ -292,7 +332,7 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     _hasVideo = _stream.hasVideo;
     _everPlayed = _hasVideo;
     if (_hasVideo) {
-      _player.setVolume(widget.muted ? 0 : 100);
+      _applySound();
       _releasePreviewSoon();
       _scheduleFrames();
       _emitStatus();
@@ -353,8 +393,9 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     final player = _player;
     await _configureForRtsp(player);
     if (_disposed || player != _player) return;
-    await player.setVolume(widget.muted ? 0 : 100);
+    await _applySound();
     if (_disposed || player != _player) return;
+    _stream.guard.restart();
     await player.open(Media(_url));
   }
 
@@ -501,37 +542,50 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
   }
 }
 
-/// Ajustes del reproductor pensados para cámaras:
-/// - RTSP sobre TCP: más estable en WiFi y redes móviles que UDP.
-/// - Sin caché: menos retraso respecto a la realidad.
-/// - Timeout de red de 10 s para detectar cortes.
+/// Ajustes del reproductor pensados para cámaras (también los usa el seguimiento).
 /// Si quieres ajustar latencia o estabilidad, este es el lugar.
-/// Ajustes de baja demora para RTSP (también los usa el seguimiento).
 Future<void> configureForRtsp(Player player) => _configureForRtsp(player);
 
 Future<void> _configureForRtsp(Player player) async {
   // Se usa "dynamic" para no depender del nombre interno de la clase
   // del reproductor nativo, que puede cambiar entre versiones.
   final dynamic platform = player.platform;
-  try {
-    await platform.setProperty('rtsp-transport', 'tcp');
-    await platform.setProperty('cache', 'no');
-    await platform.setProperty('network-timeout', '10');
-  } catch (e) {
-    debugPrint('No se pudieron aplicar los ajustes RTSP: $e');
+  Future<void> set(String name, String value) async {
+    try {
+      await platform.setProperty(name, value);
+    } catch (e) {
+      debugPrint('Ajuste $name no aplicado: $e');
+    }
   }
+
+  // RTSP sobre TCP: más estable en WiFi y redes móviles que UDP.
+  await set('rtsp-transport', 'tcp');
+  // Detecta cortes a los 10 s.
+  await set('network-timeout', '10');
   // Arranque más rápido: analiza el flujo 1 s como máximo (por defecto son
   // hasta 5 s, sobre todo si la cámara anuncia audio y no lo envía).
-  try {
-    await platform.setProperty('demuxer-lavf-analyzeduration', '1');
-  } catch (_) {}
-  // Menos retraso: no junta video antes de mostrarlo (las cámaras ya mandan
-  // a su ritmo) y muestra cada cuadro apenas llega. Si alguna cámara se viera
-  // a saltos con esto, este es el primer ajuste a revisar.
-  try {
-    await platform.setProperty('demuxer-lavf-o', 'fflags=+nobuffer');
-    await platform.setProperty('video-latency-hacks', 'yes');
-  } catch (_) {}
+  await set('demuxer-lavf-analyzeduration', '1');
+  // No junta video antes de mostrarlo y muestra cada cuadro apenas llega.
+  await set('demuxer-lavf-o', 'fflags=+nobuffer');
+  await set('video-latency-hacks', 'yes');
+
+  if (LiveTuning.legacy) {
+    await set('cache', 'no');
+    return;
+  }
+  // Recibe todo lo que llega apenas llega (en vez de dejarlo esperando en la
+  // red, donde no se ve): así se sabe cuánto video está esperando y el
+  // vigilante del atraso (LagGuard) puede saltar a lo último o acelerar.
+  // Nunca se detiene a "llenar" la memoria: eso agregaba atraso cada vez.
+  await set('cache', 'yes');
+  await set('cache-pause', 'no');
+  await set('cache-pause-initial', 'no');
+  await set('cache-secs', '30');
+  await set('demuxer-readahead-secs', '30');
+  await set('demuxer-max-bytes', '16MiB');
+  await set('demuxer-max-back-bytes', '2MiB');
+  // Sin audio mientras está en silencio (ver muteAudio).
+  await set('aid', 'no');
 }
 
 class _ErrorView extends StatelessWidget {

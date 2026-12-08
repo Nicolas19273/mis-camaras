@@ -1,0 +1,190 @@
+# Prueba de atraso del video en vivo: un emulador de Android mira una cámara
+# simulada (1080p H.265 con audio + SD H.264, como una cámara real) con el
+# seguimiento prendido, y mide cuántos segundos de atraso tiene la imagen
+# leyendo el número dibujado en cada cuadro. Compara la versión anterior con
+# la nueva. Corre a mano o al subir a una rama que empiece con «atraso».
+# Resultado: artifact «atraso» y rama «atraso-resultado» (atraso.txt / .png).
+
+name: Prueba de atraso del video
+
+on:
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: Segundos mirando la cámara en cada fase
+        default: '90'
+  push:
+    branches: ['atraso**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atraso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  atraso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Armar proyecto Flutter
+        run: |
+          flutter --version
+          flutter create --org cl.miscamaras --project-name mis_camaras --platforms android app
+          rm -rf app/lib app/test
+          cp -r lib test app/
+          cd app
+          flutter pub add media_kit media_kit_video media_kit_libs_video \
+            shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0" \
+            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4" tflite_flutter archive
+
+          # Detector de personas y animales (modelo + etiquetas en assets/models/).
+          bash ../scripts/bajar_modelo.sh
+          # El plugin del detector compila Java 11 con Kotlin 17: que sea aviso y no error.
+          grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties || \
+            echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
+
+          # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$MANIFEST"
+          sed -i 's|android:label="mis_camaras"|android:label="CamPro Installer"|' "$MANIFEST"
+          # Permite hablar por HTTP con las cámaras de la red local (PTZ y configuración).
+          sed -i 's|<application|<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+          grep -n "permission\|android:label\|Cleartext" "$MANIFEST"
+
+          # El descargador en segundo plano necesita Kotlin 2.1 o más nuevo.
+          SETTINGS=android/settings.gradle.kts
+          [ -f "$SETTINGS" ] || SETTINGS=android/settings.gradle
+          KV=$(grep -oE 'org\.jetbrains\.kotlin\.android"\)? version "[0-9.]+' "$SETTINGS" | grep -oE '[0-9.]+$' || true)
+          echo "Kotlin del proyecto: ${KV:-desconocido}"
+          if [ -n "$KV" ] && [ "$(printf '%s\n' "$KV" 2.1.0 | sort -V | head -n1)" != "2.1.0" ]; then
+            sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[0-9.]+/\12.1.20/' "$SETTINGS"
+            echo "Kotlin actualizado a 2.1.20"
+          fi
+          grep -n "kotlin" "$SETTINGS" || true
+
+          # Actividad principal con el permiso de búsqueda en la red (MulticastLock).
+          MAIN_ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -n1)
+          echo "MainActivity: $MAIN_ACTIVITY"
+          head -n1 "$MAIN_ACTIVITY"
+          cp ../branding/android/MainActivity.kt "$MAIN_ACTIVITY"
+
+          # Ícono propio de la app.
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r ../branding/android/res/. android/app/src/main/res/
+
+      - name: Revisar código y pruebas
+        working-directory: app
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Agregar la prueba de atraso
+        working-directory: app
+        run: |
+          flutter pub add 'dev:integration_test:{"sdk":"flutter"}' 'dev:flutter_driver:{"sdk":"flutter"}'
+          cp -r ../capturas/integration_test ../capturas/test_driver .
+
+      - name: Cámara simulada con número en cada cuadro
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q matplotlib || true
+          curl -sSL -o mediamtx.tar.gz https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz
+          mkdir -p mediamtx && tar -xzf mediamtx.tar.gz -C mediamtx
+          nohup ./mediamtx/mediamtx capturas/mediamtx-atraso.yml > mediamtx.log 2>&1 &
+          # 12 cuadritos blancos/negros = número de cuadro (20 por segundo).
+          BITS=""
+          for k in $(seq 0 11); do
+            X=$(python3 -c "print(round(0.04+0.06*$k, 4))")
+            BITS="$BITS,drawbox=x=iw*$X:y=ih*0.05:w=iw*0.04:h=iw*0.04:color=white:t=fill:enable='eq(mod(floor(n/$((1<<k))),2),1)'"
+          done
+          LARGO=120
+          time ffmpeg -nostdin -loglevel error -y \
+            -f lavfi -i "testsrc2=size=1920x1080:rate=20" \
+            -f lavfi -i "sine=frequency=440:sample_rate=8000" \
+            -filter_complex "[0:v]drawbox=x=iw*0.03:y=ih*0.035:w=iw*0.74:h=ih*0.1:color=black:t=fill$BITS,format=yuv420p,split=2[a][b];[b]scale=704:480,fps=15[s]" \
+            -map "[a]" -map 1:a -t $LARGO -c:v libx265 -preset ultrafast -b:v 3M \
+              -x265-params "keyint=20:min-keyint=20:bframes=0:scenecut=0:repeat-headers=1:log-level=error" \
+              -c:a pcm_mulaw -ac 1 principal.nut \
+            -map "[s]" -t $LARGO -c:v libx264 -preset ultrafast -profile:v main -g 15 -bf 0 -b:v 768k secundaria.nut
+          ls -la principal.nut secundaria.nut
+          ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate -of csv=p=0 principal.nut
+          python3 -c "import json,time;print(json.dumps({'inicio':time.time(),'largo':$LARGO}))" > inicio.json
+          nohup ffmpeg -nostdin -loglevel warning -re -stream_loop -1 -i principal.nut -c copy \
+            -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/principal > pub-principal.log 2>&1 &
+          nohup ffmpeg -nostdin -loglevel warning -re -stream_loop -1 -i secundaria.nut -c copy \
+            -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/secundaria > pub-secundaria.log 2>&1 &
+          sleep 4
+          python3 capturas/calibrar_atraso.py inicio.json
+          cat inicio.json
+          nohup python3 capturas/reloj.py 8091 inicio.json > reloj.log 2>&1 &
+          nohup python3 capturas/isapi_simulado.py 8080 > isapi.log 2>&1 &
+          sleep 2
+          curl -s http://127.0.0.1:8091/inicio && echo
+          ffprobe -v error -rtsp_transport tcp -show_entries stream=codec_name,width,height \
+            "rtsp://127.0.0.1:8554/Streaming/Channels/401" && echo "Cámara simulada OK"
+
+      - name: Activar KVM (emulador rápido)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Mirar la cámara y medir el atraso
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: app
+          script: |
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/atraso_test.dart -d emulator-5554 --dart-define=SEGUNDOS=${{ github.event.inputs.segundos || '90' }} 2>&1 | tee ../drive.log || true
+
+      - name: Resumen
+        if: always()
+        run: |
+          mkdir -p resultado
+          python3 capturas/resumen_atraso.py drive.log resultado || true
+          grep '\[atraso\]' drive.log > resultado/atraso-registro.txt || true
+          grep -iE 'mpv|media_kit|hwdec|error|exception' drive.log | tail -n 120 > resultado/medios.txt || true
+          tail -n 80 drive.log > resultado/final-del-log.txt || true
+          cp inicio.json mediamtx.log pub-principal.log pub-secundaria.log resultado/ 2>/dev/null || true
+          ls -la resultado
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atraso
+          path: resultado/
+          retention-days: 14
+
+      - name: Guardar en la rama atraso-resultado
+        if: always()
+        run: |
+          cd resultado
+          git init -q -b atraso-resultado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Atraso de ${{ github.sha }} [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:atraso-resultado

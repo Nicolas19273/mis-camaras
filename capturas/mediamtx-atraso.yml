@@ -1,0 +1,17 @@
+# Cámaras simuladas para la prueba de atraso: dos videos como los de una
+# cámara real (principal 1080p H.265 con audio y secundario D1 H.264), que
+# responden en las rutas Hikvision de los canales 1 a 4.
+rtspAddress: :8554
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+paths:
+  principal:
+  secundaria:
+  "~^Streaming/Channels/[1-9]01$":
+    source: rtsp://127.0.0.1:8554/principal
+    sourceOnDemand: yes
+  "~^Streaming/Channels/[1-9]02$":
+    source: rtsp://127.0.0.1:8554/secundaria
+    sourceOnDemand: yes

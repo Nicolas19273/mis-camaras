@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../ptz/ptz.dart';
+import '../services/lag_guard.dart';
+import '../services/stream_pool.dart';
 import '../widgets/live_video.dart' show configureForRtsp;
 import 'detection.dart';
 import 'detector.dart';
@@ -303,8 +304,13 @@ class LiveTracker {
             onUpdate(shown, w / h);
           }
         }
-        final rest = const Duration(milliseconds: 380) - DateTime.now().difference(t0);
-        await Future<void>.delayed(rest.isNegative ? const Duration(milliseconds: 60) : rest);
+        // Descanso: al menos la mitad de lo que tardó en buscar, para que el
+        // teléfono siempre tenga fuerza libre para mostrar el video fluido.
+        final took = DateTime.now().difference(t0);
+        var rest = const Duration(milliseconds: 380) - took;
+        final half = took ~/ 2;
+        if (rest < half) rest = half;
+        await Future<void>.delayed(rest);
       }
     } finally {
       _running = false;
@@ -320,33 +326,47 @@ class LiveTracker {
 /// Video liviano (calidad SD) solo para buscar personas, sin mostrarlo.
 /// Sacar cuadros del video HD a pantalla completa pesa unas 6 veces más y
 /// hacía que la imagen se trabara mientras se seguía a alguien.
+/// Si la SD de esta cámara está tibia (se acaba de ver), se usa esa misma
+/// conexión en vez de abrir otra.
 class SubStreamFeed {
   SubStreamFeed(this.url);
 
   final String url;
-  final Player _player = Player();
-  late final VideoController _controller = VideoController(_player);
-  bool _opened = false;
+  PooledStream? _stream;
   bool _disposed = false;
 
+  /// Vigilante del atraso de este video (para diagnóstico).
+  LagGuard? get guard => _stream?.guard;
+
   Future<void> open() async {
-    if (_opened || _disposed) return;
-    _opened = true;
-    _controller; // la salida de video hace falta para sacar cuadros
-    await configureForRtsp(_player);
+    if (_stream != null || _disposed) return;
+    final s = StreamPool.instance.acquire(url);
+    _stream = s;
+    s.heavy = false;
+    s.guard
+      ..name = 'SD (detección)'
+      ..onReconnect = () {
+        if (_disposed || s.disposed) return;
+        s.guard.restart();
+        s.player.open(Media(url));
+      };
+    if (s.hasVideo) return;
+    await configureForRtsp(s.player);
     if (_disposed) return;
-    await _player.setVolume(0);
-    await _player.open(Media(url));
+    await s.player.setVolume(0);
+    s.guard.restart();
+    await s.player.open(Media(url));
   }
 
   /// Cuadro actual en BGRA (o null si todavía no llega video).
   Future<(Uint8List, int, int)?> grab() async {
-    if (_disposed) return null;
-    final w = _player.state.width ?? 0;
-    final h = _player.state.height ?? 0;
+    final s = _stream;
+    if (_disposed || s == null || s.disposed) return null;
+    final w = s.player.state.width ?? 0;
+    final h = s.player.state.height ?? 0;
     if (w == 0 || h == 0) return null;
     try {
-      final raw = await _player.screenshot(format: null);
+      final raw = await s.player.screenshot(format: null);
       if (raw == null || raw.length < w * h * 4) return null;
       return (raw, w, h);
     } catch (_) {
@@ -357,6 +377,12 @@ class SubStreamFeed {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _player.dispose();
+    final s = _stream;
+    _stream = null;
+    if (s != null) {
+      s.guard.onReconnect = null;
+      // Queda tibia: al volver al mosaico o prender de nuevo el seguimiento aparece al instante.
+      StreamPool.instance.release(s, keep: s.hasVideo);
+    }
   }
 }

@@ -4,17 +4,26 @@ import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'lag_guard.dart';
+
 /// Un reproductor de cámara que puede quedar "tibio" (conectado y con imagen)
 /// un rato después de dejar de verse, para volver a mostrarlo al instante.
 class PooledStream {
   PooledStream._(this.url) : player = Player() {
     controller = VideoController(player);
+    guard = LagGuard(player)..start();
   }
 
   /// Dirección pedida (la cámara que muestra).
   String url;
   final Player player;
   late final VideoController controller;
+
+  /// Vigila que no se quede atrás del vivo.
+  late final LagGuard guard;
+
+  /// Video pesado (HD a pantalla completa): queda tibio menos rato.
+  bool heavy = false;
 
   Timer? _ttl;
   StreamSubscription<bool>? _watch;
@@ -38,7 +47,12 @@ class StreamPool with WidgetsBindingObserver {
   static const idleTime = Duration(seconds: 40);
 
   /// Máximo de cámaras tibias a la vez (para no gastar de más).
-  static const maxIdle = 16;
+  static const maxIdle = 12;
+
+  /// Las HD tibias se decodifican igual (pesan como 6 SD): pocas y poco rato,
+  /// para que no le quiten fuerza a la que se está viendo.
+  static const heavyIdleTime = Duration(seconds: 8);
+  static const maxHeavyIdle = 1;
 
   /// Esperando, la más antigua primero.
   final _idle = <PooledStream>[];
@@ -53,21 +67,39 @@ class StreamPool with WidgetsBindingObserver {
     if (i >= 0) {
       final s = _idle.removeAt(i);
       _wake(s);
+      s.guard
+        ..onReconnect = null
+        ..onStruggling = null;
       return s;
     }
     return PooledStream._(url);
   }
 
   /// Devuelve un reproductor. Con [keep] y si tiene imagen, queda tibio un rato.
-  void release(PooledStream s, {required bool keep}) {
+  void release(PooledStream s, {required bool keep, bool? heavy}) {
     if (s.disposed) return;
+    if (heavy != null) s.heavy = heavy;
     if (!keep || _background || !s.hasVideo) {
       _dispose(s);
       return;
     }
     s.player.setVolume(0);
+    muteAudio(s.player);
+    // Si mientras espera se atrasa mucho, no sirve tibia: se descarta.
+    s.guard
+      ..onStruggling = null
+      ..onReconnect = () {
+        if (_idle.remove(s)) _dispose(s);
+      };
     _idle.add(s);
-    s._ttl = Timer(idleTime, () {
+    if (s.heavy) {
+      final heavies = _idle.where((x) => x.heavy).toList();
+      for (final x in heavies.take(heavies.length - maxHeavyIdle)) {
+        _idle.remove(x);
+        _dispose(x);
+      }
+    }
+    s._ttl = Timer(s.heavy ? heavyIdleTime : idleTime, () {
       _idle.remove(s);
       _dispose(s);
     });
@@ -91,6 +123,7 @@ class StreamPool with WidgetsBindingObserver {
     if (s.disposed) return;
     _wake(s);
     s.disposed = true;
+    s.guard.stop();
     s.player.dispose();
   }
 
@@ -111,4 +144,23 @@ class StreamPool with WidgetsBindingObserver {
       _background = false;
     }
   }
+}
+
+/// Sin sonido de verdad: además de volumen 0, no decodifica el audio de la
+/// cámara (el reproductor se guía por el reloj y no por el audio, que en
+/// cámaras suele llegar a saltos y atrasar la imagen).
+Future<void> muteAudio(Player player) async {
+  if (LiveTuning.legacy) return;
+  try {
+    final dynamic platform = player.platform;
+    await platform.setProperty('aid', 'no');
+  } catch (_) {}
+}
+
+/// Vuelve a decodificar el audio (al activar el sonido).
+Future<void> unmuteAudio(Player player) async {
+  try {
+    final dynamic platform = player.platform;
+    await platform.setProperty('aid', 'auto');
+  } catch (_) {}
 }
