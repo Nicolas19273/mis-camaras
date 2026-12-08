@@ -122,6 +122,13 @@ class Detector {
       final interp = await Interpreter.fromAsset(modelAsset, options: options);
       final input = interp.getInputTensor(0);
       final outs = interp.getOutputTensors();
+      // Se necesita un modelo que entregue las detecciones ya listas
+      // (cajas [1, N, 4] con N chico, clases, puntajes y cantidad).
+      final hasBoxes = outs.any((o) => o.shape.length == 3 && o.shape.last == 4 && o.shape[1] <= 500);
+      if (outs.length < 3 || !hasBoxes) {
+        interp.close();
+        throw StateError('modelo no compatible (${[for (final o in outs) o.shape]})');
+      }
       var labels = cocoLabels.toList();
       try {
         final text = await rootBundle.loadString(labelsAsset);

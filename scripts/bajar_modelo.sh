@@ -5,15 +5,15 @@ set -euo pipefail
 
 mkdir -p assets/models
 MODELO=assets/models/detector.tflite
+# Modelo con el paso final incluido (entrega cajas, clases, puntajes y cantidad).
 for url in \
-  "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite" \
-  "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" \
-  "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/latest/efficientdet_lite0.tflite" \
-  "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite"; do
-  if curl -fsSL --retry 3 -o "$MODELO" "$url"; then
+  "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite" \
+  "https://tfhub.dev/tensorflow/lite-model/efficientdet/lite0/detection/metadata/1?lite-format=tflite"; do
+  if curl -fsSL --retry 3 -o "$MODELO" "$url" && [ "$(stat -c %s "$MODELO")" -gt 1000000 ]; then
     echo "Modelo: $url"
     break
   fi
+  rm -f "$MODELO"
 done
 if [ ! -s "$MODELO" ]; then
   echo "::error::No se pudo bajar el modelo del detector."
