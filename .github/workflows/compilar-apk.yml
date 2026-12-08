@@ -93,6 +93,9 @@ jobs:
 
           # Detector de personas y animales (modelo + etiquetas en assets/models/).
           bash ../scripts/bajar_modelo.sh
+          # El plugin del detector compila Java 11 con Kotlin 17: que sea aviso y no error.
+          grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties || \
+            echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
 
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml
