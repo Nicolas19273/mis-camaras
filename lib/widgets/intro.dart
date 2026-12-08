@@ -96,7 +96,10 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
           final sub = _seg(t, 0.66, 0.88);
           return Opacity(
             opacity: 1 - out,
-            child: AmbientBackground(
+            // Va encima del navegador: necesita su propio estilo de texto.
+            child: Material(
+              type: MaterialType.transparency,
+              child: AmbientBackground(
               color: _green,
               child: Center(
                 child: Transform.scale(
@@ -143,6 +146,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                   ),
                 ),
               ),
+            ),
             ),
           );
         },

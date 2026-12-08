@@ -246,9 +246,9 @@ void main() {
 
       await tester.pumpWidget(MisCamarasApp(store: store, updates: UpdateService()));
       await binding.convertFlutterSurfaceToImage();
-      await espera(900);
+      await espera(150);
       await captura('bienvenida');
-      await espera(2600);
+      await espera(3000);
 
       // ------------------------------------------------------------ recorrido
       await paso('lista de clientes', () async {

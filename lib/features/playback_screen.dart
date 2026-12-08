@@ -226,7 +226,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           setState(() => _controls = !_controls);
           if (_controls) _scheduleHide();
         },
-        child: Stack(
+        child: SizedBox.expand(
+          child: Stack(
           children: [
             Positioned.fill(
               child: InteractiveViewer(
@@ -382,6 +383,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

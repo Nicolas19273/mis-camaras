@@ -243,13 +243,23 @@ class EventThumbs {
   /// Solo la foto (compatibilidad).
   Future<Uint8List?> get(MotionEvent e) async => (await analyze(e, priority: true)).thumb;
 
+  /// Revisiones en curso (para no hacer dos veces la misma).
+  final _inflight = <String, Future<EventAnalysis>>{};
+
   /// Foto + detecciones. Con [priority] pasa adelante en la fila (lo que está en pantalla).
-  Future<EventAnalysis> analyze(MotionEvent e, {bool priority = false}) async {
-    final pending = _jobs[e.key];
-    if (pending != null) {
-      if (priority && _queue.remove(pending)) _queue.insert(0, pending);
-      return pending.done.future;
+  Future<EventAnalysis> analyze(MotionEvent e, {bool priority = false}) {
+    final running = _inflight[e.key];
+    if (running != null) {
+      final pending = _jobs[e.key];
+      if (priority && pending != null && _queue.remove(pending)) _queue.insert(0, pending);
+      return running;
     }
+    final f = _analyze(e, priority).whenComplete(() => _inflight.remove(e.key));
+    _inflight[e.key] = f;
+    return f;
+  }
+
+  Future<EventAnalysis> _analyze(MotionEvent e, bool priority) async {
     await FindingStore.instance.load();
     final known = FindingStore.instance.peek(e.key);
     final cached = await FrameCache.instance.get(e.key);
@@ -263,8 +273,6 @@ class EventThumbs {
     }
     final src = recordingSourceOf(e.camera);
     if (src == null) return EventAnalysis.none;
-    final again = _jobs[e.key];
-    if (again != null) return again.done.future;
     final job = _Job(
       e.key,
       playbackUrl(src.device, src.channel, e.start.add(const Duration(seconds: 2))),

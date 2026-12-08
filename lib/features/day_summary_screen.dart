@@ -84,17 +84,44 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     super.dispose();
   }
 
-  /// Revisa en orden (lo más nuevo primero) todos los movimientos encontrados.
+  final _pending = <MotionEvent>[];
+  int _workers = 0;
+  int _workersFor = -1;
+
+  /// Revisa todos los movimientos encontrados, lo más nuevo primero y de a
+  /// dos. Lo que está en pantalla se adelanta solo (ver [_EventTile]).
   void _analyze(List<MotionEvent> list, int id) {
-    for (final e in list) {
-      EventThumbs.instance.analyze(e).then((a) {
-        if (!mounted || id != _search) return;
-        setState(() {
-          _found[e.key] = a.finding;
-          _checked.add(e.key);
-        });
+    _pending
+      ..addAll(list)
+      ..sort((a, b) => b.start.compareTo(a.start));
+    if (_workersFor != id) {
+      // Búsqueda nueva: los trabajadores de la anterior terminan solos.
+      _workersFor = id;
+      _workers = 0;
+    }
+    while (_workers < 2) {
+      _workers++;
+      _work(id).whenComplete(() {
+        if (_workersFor == id) _workers--;
       });
     }
+  }
+
+  Future<void> _work(int id) async {
+    while (_pending.isNotEmpty && mounted && id == _search) {
+      final e = _pending.removeAt(0);
+      if (_checked.contains(e.key)) continue;
+      final a = await EventThumbs.instance.analyze(e);
+      _record(e, a, id);
+    }
+  }
+
+  void _record(MotionEvent e, EventAnalysis a, int id) {
+    if (!mounted || id != _search) return;
+    setState(() {
+      _found[e.key] = a.finding;
+      _checked.add(e.key);
+    });
   }
 
   bool _matches(MotionEvent e) => switch (_filter) {
@@ -107,6 +134,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     final id = ++_search;
     final cams = _cameras.where((c) => _cameraKey == null || _key(c) == _cameraKey).toList();
     EventThumbs.instance.cancelQueued();
+    _pending.clear();
     setState(() {
       _events = [];
       _hourly = false;
@@ -464,6 +492,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                         child: _EventTile(
                           key: ValueKey(e.key),
                           event: e,
+                          onAnalyzed: (a) => _record(e, a, _search),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                             builder: (_) => PlaybackScreen(
                               camera: e.camera,
@@ -632,10 +661,11 @@ class _ActivityChart extends StatelessWidget {
 }
 
 class _EventTile extends StatefulWidget {
-  const _EventTile({super.key, required this.event, required this.onTap});
+  const _EventTile({super.key, required this.event, required this.onTap, this.onAnalyzed});
 
   final MotionEvent event;
   final VoidCallback onTap;
+  final ValueChanged<EventAnalysis>? onAnalyzed;
 
   @override
   State<_EventTile> createState() => _EventTileState();
@@ -656,6 +686,7 @@ class _EventTileState extends State<_EventTile> {
           _finding = a.finding;
           _done = true;
         });
+        widget.onAnalyzed?.call(a);
       }
     });
   }
