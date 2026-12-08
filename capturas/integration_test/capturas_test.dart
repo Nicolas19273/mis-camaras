@@ -253,6 +253,13 @@ void main() {
 
       Future<bool> tocarVisible(Finder f, {String? nota}) async {
         if (f.evaluate().isEmpty) {
+          // Las listas largas construyen sus filas al bajar: buscarla bajando.
+          try {
+            await tester.scrollUntilVisible(f.first, 250,
+                scrollable: find.byType(Scrollable).last, maxScrolls: 20);
+          } catch (_) {}
+        }
+        if (f.evaluate().isEmpty) {
           registro.add('no encontré: ${nota ?? f.toString()}');
           return false;
         }
@@ -268,6 +275,8 @@ void main() {
           await captura('nuevo-cliente');
           await bajar();
           await captura('nuevo-cliente-abajo');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await espera(800);
           if (await tocarVisible(find.text('Proteger con PIN'), nota: 'Proteger con PIN')) {
             await espera(800);
             await captura('pin');
@@ -391,6 +400,13 @@ void main() {
         await volverAlCliente(pestana: 'Equipos');
         if (await tocar(find.text('NVR Mesón'), nota: 'equipo NVR')) {
           await espera(3000);
+          if (await tocarVisible(find.text('Grabación'), nota: 'Grabación (ficha)')) {
+            await espera(5000);
+            await captura('grabacion-ficha');
+            await bajar();
+            await captura('grabacion-ficha-abajo');
+            await atras();
+          }
           if (await tocarVisible(find.text('Cambiar IP'), nota: 'Cambiar IP')) {
             await espera(4000);
             await captura('cambiar-ip');

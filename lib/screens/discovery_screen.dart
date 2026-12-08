@@ -225,7 +225,7 @@ class _StatusBar extends StatelessWidget {
             child: Text(
               scanning
                   ? (found == 0 ? 'Buscando en tu WiFi…' : 'Buscando… ${found == 1 ? '1 equipo' : '$found equipos'}')
-                  : (found == 0 ? 'Búsqueda terminada' : found == 1 ? '1 equipo encontrado' : '$found equipos encontrados'),
+                  : (found == 0 ? 'No se encontraron equipos' : found == 1 ? '1 equipo encontrado' : '$found equipos encontrados'),
               key: ValueKey('$scanning-$found'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -356,19 +356,17 @@ class _EmptyResult extends StatelessWidget {
         ),
       );
     }
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(28, 4, 28, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(noWifi ? Icons.wifi_off : Icons.search_off, size: 48, color: AppColors.textMuted),
-            const SizedBox(height: 16),
-            Text(
-              noWifi ? 'No estás conectado a un WiFi' : 'No se encontraron equipos',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
+            if (noWifi) ...[
+              const Pill(text: 'No estás conectado a un WiFi', color: AppColors.connecting, icon: Icons.wifi_off_rounded),
+              const SizedBox(height: 12),
+            ],
             const Text(
               'Conecta el teléfono al mismo WiFi que las cámaras. Si tu router separa a los '
               'dispositivos (modo "invitados" o "aislamiento"), la búsqueda no los verá: '
