@@ -65,6 +65,16 @@ anterior: si cambiara, no publica. Detalles en `firma/LEEME.md`.
   reparar canal del NVR, llamar y abrir la dirección en el mapa).
 - Los equipos que ya tenías quedan en un primer cliente llamado **Mis cámaras**.
 
+## Guía de configuración
+
+Botón **Guía paso a paso** en la pestaña *Inicio* de cada cliente (y el libro arriba en la
+lista de clientes). Elige la marca (**Hikvision → Hik-Connect**, **Dahua → DMSS**, o *Otra
+marca*: Uniview, Hanwha, Vivotek, Axis, ONVIF) y sigue los pasos desde cero hasta verlas en la
+app de la marca. Donde se puede, CamPro lo hace solo: elige/busca el equipo, revisa IP y puerta
+de enlace, corrige la hora, deja grabando, **activa Hik-Connect o P2P** (y espera a que quede en
+línea) y muestra el **QR con el número de serie** para escanearlo con Hik-Connect o DMSS.
+Recuerda en qué paso ibas.
+
 ## Qué más hace
 
 - **En vivo:** mosaico estilo NVR con vistas de **1, 4, 9 o 16** cámaras, estado
@@ -180,7 +190,7 @@ Si algún día quieres compilarla tú mismo, con Flutter instalado:
 flutter create --org cl.miscamaras --project-name mis_camaras --platforms android,ios app
 rm -rf app/lib app/test && cp -r lib test app/
 cd app
-flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal path_provider
+flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal path_provider qr_flutter
 flutter run
 ```
 

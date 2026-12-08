@@ -10,6 +10,8 @@ import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/text_prompt.dart';
+import '../guide/guide_art.dart';
+import '../guide/guide_home_screen.dart';
 import 'device_form_screen.dart';
 import 'discovery_screen.dart';
 import 'health_screen.dart';
@@ -232,6 +234,10 @@ class ClientScreen extends StatelessWidget {
                   onAdd: () => _push(context, DeviceFormScreen(store: store)),
                 ),
               ],
+
+              // --- Guía paso a paso ------------------------------------------------
+              const SizedBox(height: 16),
+              _GuideBanner(onTap: () => _push(context, GuideHomeScreen(store: store))),
 
               // --- Herramientas -----------------------------------------------------
               const _Section('Herramientas'),
@@ -600,6 +606,54 @@ class _EmptyClient extends StatelessWidget {
             label: const Text('Agregar manualmente'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Acceso destacado a la guía paso a paso.
+class _GuideBanner extends StatelessWidget {
+  const _GuideBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [accent.withValues(alpha: 0.20), Colors.transparent]),
+            border: Border.all(color: accent.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              SizedBox(width: 78, child: PulseIcon(icon: Icons.menu_book_rounded, color: accent, size: 78)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Guía paso a paso', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2),
+                    Text(
+                      'Hikvision, Dahua y más: desde cero hasta verlas en la app de su marca.',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: accent),
+            ],
+          ),
+        ),
       ),
     );
   }

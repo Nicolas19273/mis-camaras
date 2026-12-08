@@ -6,6 +6,7 @@ import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/update_sheet.dart';
+import '../guide/guide_home_screen.dart';
 import 'live_screen.dart' show UpdateBanner;
 import 'profile_editor_screen.dart';
 import 'profile_shell.dart';
@@ -158,6 +159,9 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
                   child: _Header(
                     hasUpdate: widget.updates.hasUpdate,
                     onSettings: _settings,
+                    onGuide: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => GuideHomeScreen(store: store)),
+                    ),
                   ),
                 ),
                 if (widget.updates.hasUpdate)
@@ -237,10 +241,11 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.hasUpdate, required this.onSettings});
+  const _Header({required this.hasUpdate, required this.onSettings, required this.onGuide});
 
   final bool hasUpdate;
   final VoidCallback onSettings;
+  final VoidCallback onGuide;
 
   @override
   Widget build(BuildContext context) {
@@ -283,6 +288,11 @@ class _Header extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Guía de configuración',
+            onPressed: onGuide,
+            icon: const Icon(Icons.menu_book_outlined),
           ),
           IconButton(
             tooltip: 'Ajustes de la app',
