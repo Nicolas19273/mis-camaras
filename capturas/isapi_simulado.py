@@ -152,6 +152,18 @@ class Manejador(BaseHTTPRequestHandler):
         p = self.path.split("?")[0].rstrip("/")
         print(f"[isapi] {metodo} {self.path}", flush=True)
         ok = f'<?xml version="1.0" encoding="UTF-8"?><ResponseStatus {XMLNS}><statusCode>1</statusCode><statusString>OK</statusString></ResponseStatus>'
+        if p.endswith("/picture"):
+            import os
+            ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "foto.jpg")
+            if os.path.exists(ruta):
+                with open(ruta, "rb") as f:
+                    datos = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(datos)))
+                self.end_headers()
+                self.wfile.write(datos)
+                return None
         if p == "/ISAPI/System/Network/EZVIZ":
             if metodo == "PUT":
                 import re

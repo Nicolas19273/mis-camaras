@@ -404,53 +404,88 @@ void main() {
         await bajar();
         await captura('cliente-final');
       });
-      await paso('guía paso a paso', () async {
+      Future<void> subirInicio() async {
         await volverAlCliente(pestana: 'Inicio');
-        // La pestaña quedó abajo del paso anterior: volver arriba.
         for (var i = 0; i < 4; i++) {
           final lista = find.byType(Scrollable);
           if (lista.evaluate().isEmpty) break;
           try {
             await tester.drag(lista.last, const Offset(0, 900), warnIfMissed: false);
           } catch (_) {}
-          await espera(400);
+          await espera(300);
         }
-        if (!await tocar(find.text('Guía paso a paso'), nota: 'banner Guía')) return;
-        await espera(1500);
-        await captura('guia-menu');
-        if (await tocar(find.text('De cero a verlo en Hik-Connect'), nota: 'guía Hikvision')) {
-          await espera(1200);
-          for (var i = 1; i <= 12; i++) {
-            await espera(1300);
-            await captura('guia-hik-${i.toString().padLeft(2, '0')}');
-            if (find.text('Activar Hik-Connect').evaluate().isNotEmpty) {
-              await bajar();
-              await captura('guia-hik-${i.toString().padLeft(2, '0')}-nube');
-              if (await tocar(find.text('Activar Hik-Connect'), nota: 'Activar Hik-Connect')) {
-                await espera(2500);
-                await captura('guia-hik-${i.toString().padLeft(2, '0')}-esperando');
-                await espera(9000);
-                await captura('guia-hik-${i.toString().padLeft(2, '0')}-en-linea');
-              }
-            } else {
-              await bajar();
-              await captura('guia-hik-${i.toString().padLeft(2, '0')}-abajo');
-            }
-            if (i < 12 && !await tocar(find.text('Siguiente'), nota: 'Siguiente $i')) break;
-          }
+      }
+
+      await paso('patentes', () async {
+        await subirInicio();
+        if (!await tocar(find.text('Patentes'), nota: 'Patentes')) return;
+        await espera(1200);
+        await captura('patentes');
+        if (await tocar(find.text('Elegir cámaras'), nota: 'Elegir cámaras')) {
+          await captura('patentes-camaras');
+          await tocar(find.byType(CheckboxListTile).first, nota: 'primera cámara');
+          await tocar(find.text('Listo'), nota: 'Listo');
+        }
+        await tocar(find.byType(Switch).first, nota: 'lector');
+        await espera(9000);
+        await captura('patentes-lector');
+        await atras();
+      });
+
+      await paso('resumen del día', () async {
+        await subirInicio();
+        if (!await tocar(find.text('Resumen del día'), nota: 'Resumen')) return;
+        await espera(9000);
+        await captura('resumen');
+        await bajar();
+        await espera(3000);
+        await captura('resumen-abajo');
+        if (await tocar(find.byIcon(Icons.play_circle_outline_rounded), nota: 'un movimiento')) {
+          await espera(5000);
+          await captura('reproduccion');
           await atras();
-          await espera(1200);
         }
-        if (await tocar(find.text('Otra marca'), nota: 'Otra marca')) {
-          await bajar();
-          await captura('guia-otras-marcas');
-        }
-        if (await tocar(find.text('Verlo en EZView con EZCloud'), nota: 'guía Uniview')) {
-          await espera(1500);
-          await captura('guia-uniview-01');
+        await atras();
+      });
+
+      await paso('comandos de voz', () async {
+        await subirInicio();
+        if (!await tocar(find.text('Comandos de voz'), nota: 'Voz')) return;
+        await espera(2500);
+        await captura('voz');
+        await atras();
+      });
+
+      await paso('foto hd', () async {
+        await volverAlCliente(pestana: 'En vivo');
+        if (await tocar(find.text('Entrada'), nota: 'cámara Entrada')) {
+          await espera(3000);
+          await tocar(find.byType(Scaffold).first, nota: 'mostrar controles');
+          if (await tocar(find.byIcon(Icons.hd_outlined), nota: 'botón HD')) {
+            await espera(5000);
+            await captura('foto-hd');
+            if (await tocar(find.text('Patente'), nota: 'leer patente')) {
+              await espera(3000);
+              await captura('foto-hd-patente');
+              await atras();
+            }
+            await atras();
+          }
           await atras();
         }
       });
+
+      await paso('guía (menú)', () async {
+        await subirInicio();
+        await bajar();
+        await bajar();
+        if (await tocar(find.text('Guía de configuración'), nota: 'Guía')) {
+          await espera(1500);
+          await captura('guia-menu');
+          await atras();
+        }
+      });
+
     } finally {
       for (final linea in registro) {
         // ignore: avoid_print
