@@ -125,6 +125,9 @@ void main() {
   testWidgets('atraso del video en vivo', timeout: const Timeout(Duration(minutes: 14)), (tester) async {
     MediaKit.ensureInitialized();
     LiveTuning.debugLog = (l) => debugPrint('[mpv] $l');
+    // El emulador no puede dibujar el video (no crea el contexto OpenGL que
+    // pide el reproductor): se decodifica igual, con todo su trabajo, sin dibujar.
+    LiveTuning.videoOutput = 'null';
     final reloj = RelojAnfitrion();
     await reloj.sincronizar();
     registrar({'tipo': 'reloj', 'diferencia_s': reloj.diferencia, 'inicio': reloj.inicio, 'largo': reloj.largo});

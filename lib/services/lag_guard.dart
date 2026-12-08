@@ -12,6 +12,10 @@ class LiveTuning {
 
   /// Para pruebas: recibe cada 2 s el estado interno de cada reproductor.
   static void Function(String line)? debugLog;
+
+  /// Para pruebas en emulador: salida de video del reproductor ('null' =
+  /// decodifica pero no dibuja; el emulador no puede dibujar con 'gpu').
+  static String? videoOutput;
 }
 
 /// Vigila un reproductor en vivo para que no se quede atrás:

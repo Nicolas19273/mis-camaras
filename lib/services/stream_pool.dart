@@ -10,7 +10,10 @@ import 'lag_guard.dart';
 /// un rato después de dejar de verse, para volver a mostrarlo al instante.
 class PooledStream {
   PooledStream._(this.url) : player = Player() {
-    controller = VideoController(player);
+    final vo = LiveTuning.videoOutput;
+    controller = vo == null
+        ? VideoController(player)
+        : VideoController(player, configuration: VideoControllerConfiguration(vo: vo));
     guard = LagGuard(player)..start();
   }
 
