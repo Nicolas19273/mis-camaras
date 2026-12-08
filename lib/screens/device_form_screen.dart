@@ -7,6 +7,7 @@ import '../models/network.dart';
 import '../onvif/onvif_client.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/live_video.dart';
 import 'device_tools_screen.dart';
 
@@ -348,7 +349,14 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const SectionLabel('1 · Qué equipo es'),
+            FadeSlideIn(
+              child: PulseIcon(
+                icon: _isEdit ? Icons.edit_rounded : Icons.add_a_photo_rounded,
+                color: Theme.of(context).colorScheme.primary,
+                size: 120,
+              ),
+            ),
+            const StepHeader(1, 'Qué equipo es', padding: EdgeInsets.fromLTRB(0, 8, 0, 12)),
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
               child: Text('Marca', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
@@ -395,7 +403,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               autocorrect: false,
               validator: _validateHost,
             ),
-            const SectionLabel('2 · Cómo entrar'),
+            const StepHeader(2, 'Cómo entrar', subtitle: 'El usuario y la contraseña del equipo'),
             const SizedBox(height: 6),
             TextFormField(
               controller: _user,
@@ -427,7 +435,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               keyboardType: TextInputType.number,
               validator: _validateChannels,
             ),
-            const SectionLabel('3 · Dónde está'),
+            const StepHeader(3, 'Dónde está'),
             const SizedBox(height: 6),
             DropdownButtonFormField<String?>(
               initialValue: _networkItems().any((i) => i.value == _network) ? _network : null,
@@ -497,7 +505,8 @@ class _UrlPreview extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

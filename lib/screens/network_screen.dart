@@ -5,6 +5,7 @@ import '../services/app_store.dart';
 import '../services/discovery.dart';
 import '../services/network_config.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
 
 /// Cambiar la IP del equipo, con protecciones para no dejarlo inaccesible:
 /// - Modo seguro: solo IPs de la misma red del teléfono.
@@ -339,20 +340,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
+                      HeroHeader(
+                        art: LinkDiagram(
+                          nodes: [
+                            LinkNode(Icons.smartphone_rounded, _phoneIp ?? 'Tu teléfono'),
+                            const LinkNode(Icons.router_rounded, 'Router'),
+                            LinkNode(
+                              widget.device.isRecorder ? Icons.dns_rounded : Icons.videocam_rounded,
+                              current?.ip ?? widget.device.host,
+                            ),
+                          ],
+                          color: Theme.of(context).colorScheme.primary,
+                          height: 120,
                         ),
-                        child: Text(
-                          '${widget.device.name}\n'
-                          'IP actual: ${current?.ip ?? widget.device.host}'
-                          '${current?.dhcp == true ? ' (automática)' : ' (fija)'}'
-                          '${current?.mac != null ? '\nMAC: ${current!.mac}' : ''}'
-                          '${_phoneIp != null ? '\nTu teléfono: $_phoneIp' : ''}',
-                          style: const TextStyle(height: 1.5),
-                        ),
+                        title: widget.device.name,
+                        subtitle: [
+                          'IP ${current?.ip ?? widget.device.host}'
+                              '${current?.dhcp == true ? ' · automática (puede cambiar)' : ' · fija'}',
+                          if (current?.mac != null) 'MAC ${current!.mac}',
+                        ].join('\n'),
                       ),
                       if (backup != null) ...[
                         const SizedBox(height: 10),

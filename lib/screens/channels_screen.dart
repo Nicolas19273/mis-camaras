@@ -4,6 +4,7 @@ import '../models/device.dart';
 import '../services/app_store.dart';
 import '../services/device_api.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 
 /// Nombre, visibilidad y PTZ de cada cámara de un equipo.
 class ChannelsScreen extends StatefulWidget {
@@ -113,20 +114,30 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
           for (var ch = 1; ch <= d.channels; ch++)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
+              child: FadeSlideIn(
+                delay: (ch < 8 ? ch : 8) * 50,
+                child: SurfaceCard(
+                radius: 18,
+                tint: _hidden.contains(ch) ? null : Theme.of(context).colorScheme.primary,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
                   child: Column(
                     children: [
-                      TextField(
-                        controller: _names[ch],
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: fieldDecoration(
-                          d.isRecorder ? 'Canal $ch' : 'Nombre',
-                          hint: d.isRecorder ? '${d.name} · Cám $ch' : d.name,
-                        ),
+                      Row(
+                        children: [
+                          StepNumber(ch, color: Theme.of(context).colorScheme.primary, dim: _hidden.contains(ch), size: 34),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: _names[ch],
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: fieldDecoration(
+                                d.isRecorder ? 'Canal $ch' : 'Nombre',
+                                hint: d.isRecorder ? '${d.name} · Cám $ch' : d.name,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -147,6 +158,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
                     ],
                   ),
                 ),
+              ),
               ),
             ),
         ],

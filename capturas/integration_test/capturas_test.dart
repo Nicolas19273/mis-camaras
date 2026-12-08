@@ -251,11 +251,28 @@ void main() {
         await captura('clientes');
       });
 
+      Future<bool> tocarVisible(Finder f, {String? nota}) async {
+        if (f.evaluate().isEmpty) {
+          registro.add('no encontré: ${nota ?? f.toString()}');
+          return false;
+        }
+        try {
+          await tester.ensureVisible(f.first);
+          await espera(400);
+        } catch (_) {}
+        return tocar(f, nota: nota);
+      }
+
       await paso('nuevo cliente', () async {
         if (await tocar(find.text('Nuevo cliente'), nota: 'Nuevo cliente')) {
           await captura('nuevo-cliente');
           await bajar();
           await captura('nuevo-cliente-abajo');
+          if (await tocarVisible(find.text('Proteger con PIN'), nota: 'Proteger con PIN')) {
+            await espera(800);
+            await captura('pin');
+            await atras();
+          }
           await atras();
         }
       });
@@ -366,6 +383,33 @@ void main() {
             await captura('equipo-formulario-abajo');
             await atras();
           }
+          await atras();
+        }
+      });
+
+      await paso('herramientas del NVR', () async {
+        await volverAlCliente(pestana: 'Equipos');
+        if (await tocar(find.text('NVR Mesón'), nota: 'equipo NVR')) {
+          await espera(3000);
+          if (await tocarVisible(find.text('Cambiar IP'), nota: 'Cambiar IP')) {
+            await espera(4000);
+            await captura('cambiar-ip');
+            await atras();
+          }
+          if (await tocarVisible(find.text('Nombres y visibilidad de cámaras'), nota: 'Nombres de cámaras')) {
+            await espera(1500);
+            await captura('nombres-camaras');
+            await atras();
+          }
+          await atras();
+        }
+      });
+
+      await paso('mover equipos', () async {
+        await volverAlCliente(pestana: 'Inicio');
+        if (await tocarVisible(find.text('Mover equipos a otro cliente'), nota: 'Mover equipos')) {
+          await espera(1500);
+          await captura('mover-equipos');
           await atras();
         }
       });

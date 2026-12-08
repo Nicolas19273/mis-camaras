@@ -408,13 +408,16 @@ class _ToolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
+    return SurfaceCard(
+      radius: 18,
       child: ListTile(
-        leading: Icon(icon),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        contentPadding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+        leading: IconTile(
+          icon: icon,
+          color: onTap == null ? AppColors.textMuted : Theme.of(context).colorScheme.primary,
+          size: 40,
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textMuted)),
         trailing: trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right)),
         onTap: onTap,

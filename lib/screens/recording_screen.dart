@@ -6,6 +6,8 @@ import '../recording/recording_api.dart';
 import '../recording/recording_monitor.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/rec_badge.dart';
 
 /// Grabación de un equipo: dónde guarda (disco o tarjeta SD), cómo graba
@@ -317,6 +319,16 @@ class _RecordingScreenState extends State<RecordingScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
           children: [
+            Builder(builder: (context) {
+              final states = [for (var c = 1; c <= _device.channels; c++) _state(c)];
+              final rec = states.where((s) => s == RecState.recording).length;
+              return RecPulse(
+                recording: rec > 0,
+                label: rec == 0 ? null : (_device.channels == 1 ? 'REC' : 'REC $rec/${_device.channels}'),
+                size: 150,
+              );
+            }),
+            const SizedBox(height: 8),
             _summary(r),
             if (_error != null)
               Padding(
@@ -539,11 +551,12 @@ class _RecordingScreenState extends State<RecordingScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      _device.isRecorder ? Icons.storage : Icons.sd_card_outlined,
+                    IconTile(
+                      icon: _device.isRecorder ? Icons.storage_rounded : Icons.sd_card_rounded,
                       color: disk.ok ? AppColors.live : AppColors.connecting,
+                      size: 38,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(disk.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                     ),
@@ -559,13 +572,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
                 ),
                 if (disk.capacityMB > 0) ...[
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: disk.usedFraction,
-                      minHeight: 6,
-                      backgroundColor: AppColors.surfaceHigh,
-                    ),
+                  GlowBar(
+                    value: disk.usedFraction,
+                    color: disk.usedFraction > 0.97 && !disk.ok ? AppColors.connecting : Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -599,24 +608,42 @@ class _RecordingScreenState extends State<RecordingScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? accent.withValues(alpha: 0.12) : AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: selected ? accent : Colors.transparent, width: 1.5),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
-          leading: Icon(icon, color: mode == RecordMode.continuous ? AppColors.danger : (selected ? accent : null)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textMuted, height: 1.3)),
-          trailing: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selected ? accent : AppColors.textMuted),
-          onTap: () => setState(() {
-            _choice = mode;
-            _choiceTouched = true;
-          }),
+      child: GlowCard(
+        color: selected ? accent : null,
+        strong: selected,
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        onTap: () => setState(() {
+          _choice = mode;
+          _choiceTouched = true;
+        }),
+        child: Row(
+          children: [
+            IconTile(
+              icon: icon,
+              color: mode == RecordMode.continuous ? AppColors.danger : (selected ? accent : AppColors.textMuted),
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(color: AppColors.textMuted, height: 1.3, fontSize: 13)),
+                ],
+              ),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                key: ValueKey(selected),
+                color: selected ? accent : AppColors.textMuted,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -647,9 +674,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
   Widget _card({required Widget child}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
+        child: SurfaceCard(
+          radius: 18,
           clipBehavior: Clip.antiAlias,
           child: child,
         ),

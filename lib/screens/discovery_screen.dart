@@ -5,6 +5,8 @@ import '../services/app_store.dart';
 import '../services/auto_setup.dart';
 import '../services/discovery.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/brand_badge.dart';
 import 'device_form_screen.dart';
 
@@ -130,7 +132,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Buscar en mi red'),
+        title: const Text('Buscar en la red'),
         actions: [
           if (!_scanning)
             IconButton(
@@ -142,6 +144,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       ),
       body: Column(
         children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOutCubic,
+            child: ScanRadar(
+              color: Theme.of(context).colorScheme.primary,
+              active: _scanning,
+              found: _devices.length,
+              size: _devices.isEmpty || _scanning ? 170 : 100,
+            ),
+          ),
           _StatusBar(
             scanning: _scanning,
             found: _devices.length,
@@ -156,7 +168,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                     separatorBuilder: (context, index) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
                       final d = _devices[i];
-                      return _FoundTile(
+                      return FadeSlideIn(delay: (i < 8 ? i : 8) * 50, child: _FoundTile(
                         device: d,
                         added: _isAdded(d),
                         inRecorder: _inRecorder(d)?.name,
@@ -169,7 +181,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                 })
                             : null,
                         onOpen: d.brand != null && !_isAdded(d) ? () => _openForm(d) : null,
-                      );
+                      ));
                     },
                   ),
           ),
@@ -206,21 +218,27 @@ class _StatusBar extends StatelessWidget {
         : ' · red ${localIp!.substring(0, localIp!.lastIndexOf('.'))}.x';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
+      child: Column(
         children: [
-          if (scanning)
-            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-          else
-            const Icon(Icons.check_circle_outline, size: 18, color: AppColors.textMuted),
-          const SizedBox(width: 10),
-          Expanded(
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
             child: Text(
               scanning
-                  ? 'Buscando en tu WiFi…$network'
-                  : 'Búsqueda terminada: ${found == 1 ? '1 equipo' : '$found equipos'}$network',
-              style: const TextStyle(color: AppColors.textMuted),
+                  ? (found == 0 ? 'Buscando en tu WiFi…' : 'Buscando… ${found == 1 ? '1 equipo' : '$found equipos'}')
+                  : (found == 0 ? 'Búsqueda terminada' : found == 1 ? '1 equipo encontrado' : '$found equipos encontrados'),
+              key: ValueKey('$scanning-$found'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
           ),
+          if (network.isNotEmpty || scanning) ...[
+            const SizedBox(height: 4),
+            Text(
+              scanning ? 'Cámaras y grabadores Hikvision y Dahua$network' : network.replaceFirst(' · ', ''),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            ),
+          ],
         ],
       ),
     );
@@ -265,10 +283,9 @@ class _FoundTile extends StatelessWidget {
       badge = 'Marca no compatible';
     }
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
+    return SurfaceCard(
+      radius: 18,
+      tint: selected ? Theme.of(context).colorScheme.primary : null,
       child: InkWell(
         onTap: onToggle ?? onOpen,
         child: Padding(
@@ -300,10 +317,7 @@ class _FoundTile extends StatelessWidget {
                     ),
                     if (badge != null) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        badge,
-                        style: TextStyle(color: badgeColor, fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                      Pill(text: badge, color: badgeColor),
                     ],
                   ],
                 ),
@@ -334,19 +348,16 @@ class _EmptyResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (scanning) {
-      return const Center(
+      return const Align(
+        alignment: Alignment.topCenter,
         child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'Buscando cámaras y grabadores Hikvision y Dahua…\nTarda unos segundos.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textMuted, height: 1.5),
-          ),
+          padding: EdgeInsets.all(24),
+          child: Text('Tarda unos segundos.', style: TextStyle(color: AppColors.textMuted)),
         ),
       );
     }
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,

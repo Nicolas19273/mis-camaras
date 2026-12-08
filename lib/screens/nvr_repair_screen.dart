@@ -9,6 +9,8 @@ import '../services/link_doctor.dart';
 import '../services/network_config.dart';
 import '../services/nvr_channels.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 
 /// Por qué el NVR no encuentra una cámara (por su configuración).
 enum NvrLinkIssue { pickCamera, ipChanged, otherSubnet, badGateway, wrongPort, unknown }
@@ -814,6 +816,36 @@ class _NvrRepairScreenState extends State<NvrRepairScreen> {
       body = ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
+          Builder(builder: (context) {
+            final issue = _issue;
+            final fixed = _finalOk == true;
+            final broken = !fixed &&
+                _selected != null &&
+                (_nvrConnected == false ||
+                    (_analyzed && issue != null && issue != NvrLinkIssue.unknown && issue != NvrLinkIssue.pickCamera));
+            final accent = Theme.of(context).colorScheme.primary;
+            return HeroHeader(
+              art: LinkDiagram(
+                nodes: [
+                  LinkNode(Icons.videocam_rounded, _selected == null ? 'Cámara' : 'Canal ${_selected!.channel}'),
+                  const LinkNode(Icons.router_rounded, 'Red'),
+                  LinkNode(Icons.dns_rounded, _nvr?.name ?? 'NVR'),
+                ],
+                color: fixed ? AppColors.live : accent,
+                broken: broken,
+                height: 130,
+              ),
+              title: fixed
+                  ? 'Reparada'
+                  : broken
+                      ? 'Encontré la falla'
+                      : _analyzing
+                          ? 'Revisando la conexión…'
+                          : 'Que el NVR vuelva a ver la cámara',
+              subtitle: _selected == null ? 'Elige el canal que se ve negro o que se corta.' : null,
+            );
+          }),
+          const SizedBox(height: 12),
           ..._selectors(),
           const SizedBox(height: 16),
           if (_selected != null) _analysisCard(),
@@ -1011,9 +1043,8 @@ class _NvrRepairScreenState extends State<NvrRepairScreen> {
       ),
     ];
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+    return SurfaceCard(
+      radius: 18,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
         child: Column(
@@ -1040,9 +1071,8 @@ class _NvrRepairScreenState extends State<NvrRepairScreen> {
 
   Widget _planCard() {
     final plan = _plan;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+    return SurfaceCard(
+      radius: 18,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
         child: Column(
@@ -1052,15 +1082,43 @@ class _NvrRepairScreenState extends State<NvrRepairScreen> {
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text('Qué va a hacer la reparación', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
-            for (final s in plan)
-              CheckboxListTile(
-                dense: true,
-                value: _enabled.contains(s),
-                onChanged: _repairing
-                    ? null
-                    : (v) => setState(() => v == true ? _enabled.add(s) : _enabled.remove(s)),
-                title: Text(_stepTitle(s), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(_stepDetail(s), style: const TextStyle(color: AppColors.textMuted, height: 1.3)),
+            const SizedBox(height: 6),
+            for (var i = 0; i < plan.length; i++)
+              FadeSlideIn(
+                delay: i * 70,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _repairing
+                      ? null
+                      : () => setState(() => _enabled.contains(plan[i]) ? _enabled.remove(plan[i]) : _enabled.add(plan[i])),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        StepNumber(i + 1, color: Theme.of(context).colorScheme.primary, dim: !_enabled.contains(plan[i])),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_stepTitle(plan[i]), style: const TextStyle(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(_stepDetail(plan[i]),
+                                  style: const TextStyle(color: AppColors.textMuted, height: 1.3, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        Checkbox(
+                          value: _enabled.contains(plan[i]),
+                          onChanged: _repairing
+                              ? null
+                              : (v) => setState(() => v == true ? _enabled.add(plan[i]) : _enabled.remove(plan[i])),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 2, 16, 10),
@@ -1093,9 +1151,8 @@ class _NvrRepairScreenState extends State<NvrRepairScreen> {
         : _finalOk == false
             ? AppColors.connecting
             : AppColors.textMuted;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+    return SurfaceCard(
+      radius: 18,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Column(

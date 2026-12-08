@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/device.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/client_ui.dart';
 import 'profile_editor_screen.dart';
 
@@ -65,13 +67,20 @@ class _MoveDevicesScreenState extends State<MoveDevicesScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(8, 4, 8, 12),
-            child: Text(
-              'Marca los equipos que son de otro cliente. Se mueven con sus cámaras, nombres y contraseñas.',
-              style: TextStyle(color: AppColors.textMuted, height: 1.4),
+          HeroHeader(
+            art: LinkDiagram(
+              nodes: [
+                LinkNode(Icons.person_rounded, current.name),
+                LinkNode(Icons.dns_rounded, _selected.isEmpty ? 'Equipos' : '${_selected.length} elegidos'),
+                const LinkNode(Icons.person_add_alt_1_rounded, 'Otro cliente'),
+              ],
+              color: Theme.of(context).colorScheme.primary,
+              height: 120,
             ),
+            title: 'Mover equipos',
+            subtitle: 'Marca los equipos que son de otro cliente. Se mueven con sus cámaras, nombres y contraseñas.',
           ),
+          const SizedBox(height: 4),
           for (final b in buckets) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 0, 4),
@@ -99,17 +108,20 @@ class _MoveDevicesScreenState extends State<MoveDevicesScreen> {
                 ],
               ),
             ),
-            Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
+            SurfaceCard(
+              radius: 18,
+              tint: b.devices.any((d) => _selected.contains(d.id)) ? Theme.of(context).colorScheme.primary : null,
               child: Column(
                 children: [
                   for (final d in b.devices)
                     CheckboxListTile(
                       value: _selected.contains(d.id),
                       onChanged: (v) => setState(() => v == true ? _selected.add(d.id) : _selected.remove(d.id)),
-                      secondary: Icon(d.isRecorder ? Icons.dns_outlined : Icons.videocam_outlined),
+                      secondary: IconTile(
+                        icon: d.isRecorder ? Icons.dns_rounded : Icons.videocam_rounded,
+                        color: _selected.contains(d.id) ? Theme.of(context).colorScheme.primary : AppColors.textMuted,
+                        size: 38,
+                      ),
                       title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
                         '${d.host} · ${d.brand.label}${d.isRecorder ? ' · ${d.channels} canales' : ''}',

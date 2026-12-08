@@ -10,6 +10,8 @@ import '../services/device_clock.dart';
 import '../services/network_config.dart';
 import '../services/nvr_channels.dart';
 import '../theme.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/brand_badge.dart';
 import 'nvr_repair_screen.dart';
 import 'recording_screen.dart';
@@ -363,36 +365,22 @@ class _HealthScreenState extends State<HealthScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
-          Material(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  Icon(icon, color: color, size: 34),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        Text(
-                          [
-                            'Conexión, contraseña, hora, grabación y disco de cada equipo de esta red.',
-                            if (standby > 0) '$standby en espera (otras redes) no se revisan.',
-                          ].join(' '),
-                          style: const TextStyle(color: AppColors.textMuted, height: 1.35),
-                        ),
-                      ],
-                    ),
+          HeroHeader(
+            art: _checks.isEmpty
+                ? PulseIcon(icon: icon, color: Theme.of(context).colorScheme.primary, size: 150)
+                : HealthRing(
+                    value: _score(items),
+                    color: _running ? Theme.of(context).colorScheme.primary : color,
+                    busy: _running,
+                    label: _running ? 'revisando' : 'en orden',
                   ),
-                ],
-              ),
-            ),
+            title: title,
+            subtitle: [
+              'Conexión, contraseña, hora, grabación y disco de cada equipo de esta red.',
+              if (standby > 0) '$standby en espera (otras redes) no se revisan.',
+            ].join(' '),
           ),
-          if (_running) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+          const SizedBox(height: 8),
           if (!_running && clocks > 1) ...[
             const SizedBox(height: 10),
             FilledButton.icon(
@@ -402,18 +390,33 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
           ],
           const SizedBox(height: 8),
-          for (final c in _checks) _deviceCard(c),
+          for (var i = 0; i < _checks.length; i++) FadeSlideIn(delay: 200 + (i < 6 ? i : 6) * 70, child: _deviceCard(_checks[i])),
         ],
       ),
     );
   }
 
+  /// Parte de lo revisado que está bien (0 a 1).
+  static double _score(List<_Item> items) {
+    final judged = items.where((i) => i.level == _Level.ok || i.level == _Level.warn || i.level == _Level.bad).toList();
+    if (judged.isEmpty) return 0;
+    final ok = judged.where((i) => i.level == _Level.ok).length + 0.5 * judged.where((i) => i.level == _Level.warn).length;
+    return ok / judged.length;
+  }
+
   Widget _deviceCard(_DeviceCheck c) {
+    final tint = c.items.any((i) => i.level == _Level.bad)
+        ? AppColors.offline
+        : c.items.any((i) => i.level == _Level.warn)
+            ? AppColors.connecting
+            : c.items.isNotEmpty && c.items.every((i) => i.level == _Level.ok || i.level == _Level.info)
+                ? AppColors.live
+                : null;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+      child: SurfaceCard(
+        radius: 18,
+        tint: tint,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           child: Column(

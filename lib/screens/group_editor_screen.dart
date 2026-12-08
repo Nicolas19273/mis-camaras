@@ -4,6 +4,9 @@ import '../models/camera_group.dart';
 import '../models/device.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/groups.dart';
+import '../widgets/art.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/brand_badge.dart';
 
 /// Crear o editar un grupo: nombre, color y qué cámaras lo forman.
@@ -119,6 +122,16 @@ class _GroupEditorScreenState extends State<GroupEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          Center(
+            child: FadeSlideIn(
+              child: GlowHalo(
+                color: accentOptions[_color],
+                size: 120,
+                child: GroupIcon(color: accentOptions[_color], size: 58),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           TextField(
             controller: _name,
             autofocus: !_isEdit && widget.preselected.isEmpty,
@@ -194,9 +207,8 @@ class _GroupEditorScreenState extends State<GroupEditorScreen> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+      child: SurfaceCard(
+        radius: 18,
         clipBehavior: Clip.antiAlias,
         child: !d.isRecorder
             ? CheckboxListTile(
@@ -251,13 +263,15 @@ class _ColorDot extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         width: 36,
         height: 36,
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
           border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 2.5),
+          boxShadow: selected ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 12)] : null,
         ),
         child: selected ? const Icon(Icons.check, size: 18, color: Colors.black87) : null,
       ),

@@ -404,7 +404,10 @@ class _BrandBar extends StatelessWidget {
         padding: const EdgeInsets.only(right: 6),
         child: Material(
           color: active ? accent.withValues(alpha: 0.16) : AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: active ? accent.withValues(alpha: 0.6) : AppColors.border),
+          ),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,
@@ -709,19 +712,12 @@ class _StandbyState extends StatelessWidget {
             : 'Estás en una red donde no tienes equipos.';
     final n = store.standbyDevices.length;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.wifi_find, size: 44, color: AppColors.textMuted),
-            const SizedBox(height: 14),
-            Text(
-              '$where Tus ${n == 1 ? 'equipo está' : '$n equipos están'} en otra red, en espera.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.wifi_find_rounded,
+          title: 'Equipos en espera',
+          text: '$where Tus ${n == 1 ? 'equipo está' : '$n equipos están'} en otra red, en espera.',
+          actions: [
             FilledButton.icon(
               onPressed: () => store.setShowAllNetworks(true),
               icon: const Icon(Icons.visibility_outlined),

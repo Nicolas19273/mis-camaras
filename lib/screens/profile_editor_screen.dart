@@ -4,6 +4,8 @@ import '../features/plates.dart';
 import '../models/profile.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
+import '../widgets/art.dart';
 import '../widgets/client_ui.dart';
 import 'pin_screen.dart';
 
@@ -106,9 +108,15 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
             Center(
-              child: ListenableBuilder(
-                listenable: _name,
-                builder: (context, child) => ClientAvatar(profile: _preview, size: 76),
+              child: FadeSlideIn(
+                child: GlowHalo(
+                  color: profileColors[_color],
+                  size: 140,
+                  child: ListenableBuilder(
+                    listenable: _name,
+                    builder: (context, child) => ClientAvatar(profile: _preview, size: 76),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -132,6 +140,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                             color: i == _color ? AppColors.text : Colors.transparent,
                             width: 2.5,
                           ),
+                          boxShadow: i == _color
+                              ? [BoxShadow(color: profileColors[i].withValues(alpha: 0.6), blurRadius: 12)]
+                              : null,
                         ),
                       ),
                     ),
@@ -188,11 +199,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-              ),
+            SurfaceCard(
+              tint: _hasPin ? Theme.of(context).colorScheme.primary : null,
               child: Column(
                 children: [
                   SwitchListTile(

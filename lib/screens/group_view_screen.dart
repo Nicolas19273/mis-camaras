@@ -9,6 +9,7 @@ import '../recording/recording_monitor.dart';
 import '../services/app_store.dart';
 import '../services/camera_status.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/camera_tile.dart';
 import '../widgets/groups.dart';
 import '../widgets/layout_chip.dart';
@@ -191,19 +192,15 @@ class _GroupViewScreenState extends State<GroupViewScreen> {
           ),
           body: cameras.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          waiting > 0
-                              ? 'Las cámaras de este grupo son de otra red y están en espera.'
-                              : 'Este grupo todavía no tiene cámaras.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textMuted),
-                        ),
-                        const SizedBox(height: 16),
+                  child: SingleChildScrollView(
+                    child: EmptyState(
+                      icon: waiting > 0 ? Icons.wifi_tethering_off_rounded : Icons.grid_view_rounded,
+                      color: groupColor(group.colorIndex),
+                      title: waiting > 0 ? 'En espera' : 'Grupo vacío',
+                      text: waiting > 0
+                          ? 'Las cámaras de este grupo son de otra red. Se conectan solas cuando estés en esa red.'
+                          : 'Este grupo todavía no tiene cámaras.',
+                      actions: [
                         FilledButton.icon(
                           onPressed: () => _edit(group),
                           icon: const Icon(Icons.add),

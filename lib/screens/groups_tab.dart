@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/camera_group.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/groups.dart';
 import 'group_editor_screen.dart';
 import 'group_view_screen.dart';
@@ -45,15 +46,14 @@ class GroupsTab extends StatelessWidget {
     if (ok == true) await store.deleteGroup(g.id);
   }
 
-  Widget _card(BuildContext context, CameraGroup g) {
+  Widget _card(BuildContext context, CameraGroup g, int index) {
     final cameras = store.camerasOfGroup(g);
     return Padding(
       key: ValueKey('grupo-${g.id}'),
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
+      child: FadeSlideIn(delay: (index < 8 ? index : 8) * 60, child: SurfaceCard(
+        radius: 18,
+        tint: groupColor(g.colorIndex),
         child: ListTile(
           contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
           leading: GroupIcon(color: groupColor(g.colorIndex)),
@@ -76,7 +76,7 @@ class GroupsTab extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -86,29 +86,21 @@ class GroupsTab extends StatelessWidget {
     if (groups.isEmpty) {
       final noCameras = store.allCameras.isEmpty;
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.grid_view_rounded, size: 44, color: AppColors.textMuted.withValues(alpha: 0.6)),
-              const SizedBox(height: 14),
-              Text(
-                noCameras
-                    ? 'Primero agrega tus equipos. Después podrás juntar sus cámaras en grupos.'
-                    : 'Junta cámaras de distintos equipos y marcas en grupos, como "Patio", '
-                        '"Local" o "Entradas", para verlas ordenadas.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textMuted, height: 1.45),
-              ),
-              if (!noCameras) ...[
-                const SizedBox(height: 20),
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.grid_view_rounded,
+            title: 'Sin grupos todavía',
+            text: noCameras
+                ? 'Primero agrega tus equipos. Después podrás juntar sus cámaras en grupos.'
+                : 'Junta cámaras de distintos equipos y marcas en grupos, como "Patio", '
+                    '"Local" o "Entradas", para verlas ordenadas.',
+            actions: [
+              if (!noCameras)
                 FilledButton.icon(
                   onPressed: () => create(context, store),
                   icon: const Icon(Icons.add),
                   label: const Text('Crear grupo'),
                 ),
-              ],
             ],
           ),
         ),
@@ -125,7 +117,7 @@ class GroupsTab extends StatelessWidget {
           style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
       ),
-      itemBuilder: (context, index) => _card(context, groups[index]),
+      itemBuilder: (context, index) => _card(context, groups[index], index),
     );
   }
 }

@@ -282,3 +282,135 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// Tarjeta base con borde (reemplaza a las tarjetas planas antiguas).
+/// Con [tint] toma un brillo suave de ese color.
+class SurfaceCard extends StatelessWidget {
+  const SurfaceCard({super.key, required this.child, this.radius = 18, this.tint, this.clipBehavior = Clip.antiAlias});
+
+  final Widget child;
+  final double radius;
+  final Color? tint;
+
+  /// Se acepta por compatibilidad: la tarjeta siempre recorta su contenido.
+  final Clip clipBehavior;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tint;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(radius),
+        gradient: t == null
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color.alphaBlend(t.withValues(alpha: 0.14), AppColors.surface), AppColors.surface],
+              ),
+        border: Border.all(color: t == null ? AppColors.border : t.withValues(alpha: 0.35)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
+}
+
+/// Círculo con el número de paso, con brillo (como los pasos de la guía).
+/// Con [done] muestra un check.
+class StepNumber extends StatelessWidget {
+  const StepNumber(this.number, {super.key, required this.color, this.done = false, this.dim = false, this.size = 30});
+
+  final int number;
+  final Color color;
+  final bool done;
+  final bool dim;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = dim ? AppColors.textMuted : color;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? c : c.withValues(alpha: 0.15),
+        border: Border.all(color: c.withValues(alpha: dim ? 0.4 : 0.8), width: 1.5),
+        boxShadow: dim ? null : [BoxShadow(color: c.withValues(alpha: 0.3), blurRadius: 10)],
+      ),
+      alignment: Alignment.center,
+      child: done
+          ? Icon(Icons.check_rounded, size: size * 0.6, color: AppColors.background)
+          : Text('$number', style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: size * 0.45)),
+    );
+  }
+}
+
+/// Título de un paso numerado dentro de un formulario.
+class StepHeader extends StatelessWidget {
+  const StepHeader(this.number, this.title, {super.key, this.subtitle, this.padding = const EdgeInsets.fromLTRB(0, 22, 0, 12)});
+
+  final int number;
+  final String title;
+  final String? subtitle;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          StepNumber(number, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                if (subtitle != null)
+                  Text(subtitle!, style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra que se llena animada, con degradado y brillo.
+class GlowBar extends StatelessWidget {
+  const GlowBar({super.key, required this.value, required this.color, this.height = 8});
+
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => Container(
+        height: height,
+        decoration: BoxDecoration(color: AppColors.surfaceHigh, borderRadius: BorderRadius.circular(height)),
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: v,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(height),
+              gradient: LinearGradient(colors: [color.withValues(alpha: 0.6), color]),
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 8)],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

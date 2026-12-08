@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../models/profile.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
+import '../widgets/art.dart';
 import '../widgets/client_ui.dart';
 
 enum PinMode {
@@ -204,7 +206,13 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
         child: Column(
           children: [
             const Spacer(),
-            ClientAvatar(profile: widget.profile, size: 64),
+            FadeSlideIn(
+              child: GlowHalo(
+                color: locked || _error != null ? AppColors.danger : accent,
+                size: 124,
+                child: ClientAvatar(profile: widget.profile, size: 64),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(
               widget.profile.name,
@@ -236,6 +244,7 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                           color: i < _pin.length ? accent : AppColors.textMuted,
                           width: 2,
                         ),
+                        boxShadow: i < _pin.length ? [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 10)] : null,
                       ),
                     ),
                 ],
