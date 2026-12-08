@@ -89,7 +89,7 @@ jobs:
           cd app
           flutter pub add media_kit media_kit_video media_kit_libs_video \
             shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0" \
-            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4" tflite_flutter
+            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4" tflite_flutter archive
 
           # Detector de personas y animales (modelo + etiquetas en assets/models/).
           bash ../scripts/bajar_modelo.sh

@@ -12,6 +12,8 @@ import 'detection.dart';
 import 'detection_view.dart';
 import 'detector.dart';
 import 'playback_screen.dart';
+import 'review_report.dart';
+import '../services/frame_cache.dart';
 
 const _violet = Color(0xFF9B8CFF);
 
@@ -76,6 +78,9 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     Detector.instance.ready.then((ok) {
       if (mounted) setState(() => _detector = ok);
     });
+    ReviewFlags.instance.load().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -137,6 +142,149 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
       };
     }
     return _vis;
+  }
+
+  /// Marcar un movimiento como mal detectado (o quitar la marca).
+  Future<void> _flag(MotionEvent e) async {
+    await ReviewFlags.instance.load();
+    if (!mounted) return;
+    final current = ReviewFlags.instance.reasonOf(e.key);
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: Text('¿Qué está mal?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('Queda guardado para mandarlo con "Enviar a revisión".',
+                  style: TextStyle(color: AppColors.textMuted)),
+            ),
+            for (final r in ReviewReason.values)
+              ListTile(
+                leading: Icon(r == current ? Icons.flag_rounded : Icons.flag_outlined,
+                    color: r == current ? AppColors.offline : null),
+                title: Text(r.label),
+                onTap: () => Navigator.of(ctx).pop(r),
+              ),
+            if (current != null)
+              ListTile(
+                leading: const Icon(Icons.close_rounded),
+                title: const Text('Quitar la marca'),
+                onTap: () => Navigator.of(ctx).pop('quitar'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice is ReviewReason) {
+      await ReviewFlags.instance.flag(e.key, choice, extra: {
+        'camara': e.camera.label,
+        'hora': e.start.toIso8601String(),
+      });
+    } else if (choice == 'quitar') {
+      await ReviewFlags.instance.unflag(e.key);
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Junta los movimientos marcados (o, si no hay, todo lo detectado en el
+  /// día) con sus fotos y lo que vio el detector, y abre "Compartir".
+  Future<void> _sendReview() async {
+    await ReviewFlags.instance.load();
+    final flagged = ReviewFlags.instance.keys;
+    final detected = [
+      for (final e in _events)
+        if (_found[e.key]?.any ?? false) e.key,
+    ];
+    if (!mounted) return;
+    final which = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: Text('Enviar a revisión', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'Arma un archivo con las fotos y lo que creyó ver el detector. Mándalo por WhatsApp o Drive '
+                'y adjúntalo en el chat con Claude.',
+                style: TextStyle(color: AppColors.textMuted, height: 1.35),
+              ),
+            ),
+            ListTile(
+              enabled: flagged.isNotEmpty,
+              leading: const Icon(Icons.flag_rounded),
+              title: Text('Los marcados (${flagged.length})'),
+              subtitle: flagged.isEmpty ? const Text('Toca la banderita de un movimiento para marcarlo.') : null,
+              onTap: () => Navigator.of(ctx).pop('marcados'),
+            ),
+            ListTile(
+              enabled: detected.isNotEmpty,
+              leading: const Icon(Icons.collections_rounded),
+              title: Text('Todo lo detectado en el día (${detected.length})'),
+              onTap: () => Navigator.of(ctx).pop('dia'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (which == null) return;
+    final keys = which == 'marcados' ? flagged : detected.take(60).toList();
+    final files = <String, List<int>>{};
+    final cases = <Map<String, Object?>>[];
+    var n = 0;
+    for (final key in keys) {
+      n++;
+      final name = 'caso_${n.toString().padLeft(2, '0')}';
+      final photo = await FrameCache.instance.get(key);
+      if (photo != null) files['$name.jpg'] = photo;
+      final raw = FindingStore.instance.peek(key);
+      cases.add({
+        'archivo': photo == null ? null : '$name.jpg',
+        'clave': key,
+        ...?ReviewFlags.instance.infoOf(key),
+        'detectado': raw?.toJson(),
+        'mostrado': FindingStore.instance.visible(key)?.toJson(),
+      });
+    }
+    files['informe.json'] = prettyJson({
+      ...reviewHeader(),
+      'dia': _day.toIso8601String(),
+      'casos': cases,
+    });
+    try {
+      await shareReview('CamPro_revision_${reviewStamp()}', files, text: 'Revisión CamPro (${keys.length} casos)');
+      if (which == 'marcados' && mounted) {
+        final clear = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('¿Quitar las marcas?'),
+            content: const Text('Si ya lo mandaste, se limpian para empezar de nuevo.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Dejar')),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Quitar')),
+            ],
+          ),
+        );
+        if (clear == true) await ReviewFlags.instance.clear();
+        if (mounted) setState(() {});
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo armar el archivo.')));
+      }
+    }
   }
 
   bool _matches(MotionEvent e) => switch (_filter) {
@@ -250,7 +398,18 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
       appBar: AppBar(
         titleSpacing: 4,
         title: ClientAppBarTitle(store: widget.store, subtitle: const Text('Resumen del día')),
-        actions: [IconButton(tooltip: 'Elegir día', onPressed: _pickDay, icon: const Icon(Icons.calendar_month_outlined))],
+        actions: [
+          IconButton(
+            tooltip: 'Enviar a revisión',
+            onPressed: _sendReview,
+            icon: Badge(
+              isLabelVisible: ReviewFlags.instance.count > 0,
+              label: Text('${ReviewFlags.instance.count}'),
+              child: const Icon(Icons.outbox_rounded),
+            ),
+          ),
+          IconButton(tooltip: 'Elegir día', onPressed: _pickDay, icon: const Icon(Icons.calendar_month_outlined)),
+        ],
       ),
       body: cams.isEmpty
           ? const Center(
@@ -521,6 +680,8 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                           key: ValueKey(e.key),
                           event: e,
                           finding: vis[e.key],
+                          flagged: ReviewFlags.instance.reasonOf(e.key),
+                          onFlag: () => _flag(e),
                           onAnalyzed: (a) => _record(e, a, _search),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                             builder: (_) => PlaybackScreen(
@@ -695,7 +856,19 @@ class _ActivityChart extends StatelessWidget {
 }
 
 class _EventTile extends StatefulWidget {
-  const _EventTile({super.key, required this.event, required this.onTap, this.finding, this.onAnalyzed});
+  const _EventTile({
+    super.key,
+    required this.event,
+    required this.onTap,
+    this.finding,
+    this.onAnalyzed,
+    this.flagged,
+    this.onFlag,
+  });
+
+  /// Marcado como mal detectado (para enviar a revisión).
+  final ReviewReason? flagged;
+  final VoidCallback? onFlag;
 
   final MotionEvent event;
   final VoidCallback onTap;
@@ -760,6 +933,11 @@ class _EventTileState extends State<_EventTile> {
                           decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(30)),
                           child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
                         ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: _FlagButton(flagged: widget.flagged, onTap: widget.onFlag),
                       ),
                     ],
                   ),
@@ -830,11 +1008,34 @@ class _EventTileState extends State<_EventTile> {
                       ],
                     ),
                   ),
+                  _FlagButton(flagged: widget.flagged, onTap: widget.onFlag, dark: false),
                   const Icon(Icons.play_circle_outline_rounded, color: _violet, size: 30),
                   const SizedBox(width: 6),
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// Banderita para marcar un movimiento mal detectado.
+class _FlagButton extends StatelessWidget {
+  const _FlagButton({required this.flagged, required this.onTap, this.dark = true});
+
+  final ReviewReason? flagged;
+  final VoidCallback? onTap;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = flagged != null;
+    return IconButton(
+      tooltip: on ? flagged!.label : 'Algo está mal',
+      visualDensity: VisualDensity.compact,
+      style: dark ? IconButton.styleFrom(backgroundColor: Colors.black45) : null,
+      onPressed: onTap,
+      icon: Icon(on ? Icons.flag_rounded : Icons.outlined_flag_rounded,
+          size: 20, color: on ? AppColors.offline : (dark ? Colors.white : AppColors.textMuted)),
     );
   }
 }

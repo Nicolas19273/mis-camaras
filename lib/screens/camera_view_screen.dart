@@ -1,11 +1,18 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 
 import '../brands/brand_adapter.dart';
+import '../features/detection.dart';
+import '../features/detection_view.dart';
+import '../features/detector.dart';
+import '../features/live_tracking.dart';
 import '../features/photo_hd_screen.dart';
+import '../features/review_report.dart';
 import '../brands/brands.dart';
 import '../models/device.dart';
 import '../ptz/ptz.dart';
@@ -23,6 +30,8 @@ import '../widgets/rec_badge.dart';
 /// - Pellizca para hacer zoom. Doble toque para volver al tamaño normal.
 /// - Toca para mostrar u ocultar los controles.
 /// - Si la cámara es PTZ, aparece un joystick para moverla.
+/// - Seguimiento: marca personas, animales y vehículos con cajas y puede
+///   seguir a la persona acercando la imagen o moviendo la cámara PTZ.
 class CameraViewScreen extends StatefulWidget {
   const CameraViewScreen({
     super.key,
@@ -61,12 +70,155 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   final _videoKeys = <int, GlobalKey<LiveVideoState>>{};
   bool _savingPhoto = false;
 
+  // Seguimiento en vivo.
+  FollowMode _follow = FollowMode.off;
+  LiveTracker? _live;
+  PtzFollower? _ptzFollower;
+  final _picker = TargetPicker();
+  List<TrackedBox> _tracks = const [];
+  TrackedBox? _target;
+  double _aspect = 16 / 9;
+  bool? _detector;
+
   @override
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _scheduleHide();
     _detectPtz(widget.initialIndex);
+    Detector.instance.ready.then((ok) {
+      if (mounted) setState(() => _detector = ok);
+    });
+  }
+
+  String _prefixOf(CameraRef c) => 'evt:${c.device.id}#${c.channel}#';
+
+  /// Prende, cambia o apaga el seguimiento de la cámara que se está viendo.
+  void _setFollow(FollowMode mode) {
+    _live?.stop();
+    _live = null;
+    _ptzFollower?.dispose();
+    _ptzFollower = null;
+    _picker.reset();
+    final ptz = _ptz[_index];
+    if (mode == FollowMode.ptz && ptz == null) mode = FollowMode.boxes;
+    setState(() {
+      _follow = mode;
+      _tracks = const [];
+      _target = null;
+    });
+    if (mode == FollowMode.off) return;
+    if (mode == FollowMode.ptz) {
+      _ptzFollower = PtzFollower(ptz!, onCommand: (what, pan, tilt, zoom, ms) {
+        _live?.note({'tipo': 'ptz', 'accion': what, 'pan': pan, 'tilt': tilt, 'zoom': zoom, 'ms': ms});
+      });
+      setState(() => _ptzVisible = false);
+    }
+    final index = _index;
+    final live = LiveTracker(
+      cameraPrefix: _prefixOf(widget.cameras[index]),
+      grab: () async => await _videoKeys[index]?.currentState?.rawFrame(),
+      onUpdate: (tracks, aspect) {
+        if (!mounted || _live == null || index != _index) return;
+        final target = _follow == FollowMode.zoom || _follow == FollowMode.ptz ? _picker.pick(tracks) : null;
+        _ptzFollower?.update(target);
+        setState(() {
+          _tracks = tracks;
+          _aspect = aspect;
+          _target = target;
+        });
+      },
+    );
+    _live = live;
+    live.note({'tipo': 'inicio', 'modo': mode.name, 'camara': widget.cameras[index].label});
+    live.start();
+  }
+
+  Future<void> _followMenu() async {
+    _hideTimer?.cancel();
+    final ptz = _ptz[_index];
+    final accent = Theme.of(context).colorScheme.primary;
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        Widget option(FollowMode m, IconData icon, String title, String text, {bool enabled = true}) => ListTile(
+              enabled: enabled,
+              leading: Icon(icon, color: _follow == m ? accent : null),
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(text),
+              trailing: _follow == m ? Icon(Icons.check_circle_rounded, color: accent) : null,
+              onTap: () => Navigator.of(ctx).pop(m),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text('Seguimiento', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                option(FollowMode.boxes, Icons.crop_free_rounded, 'Marcar',
+                    'Cajas sobre personas, animales y vehículos que se mueven.'),
+                option(FollowMode.zoom, Icons.zoom_in_rounded, 'Seguir con zoom',
+                    'Acerca la imagen a la persona y la acompaña. Funciona en cualquier cámara.'),
+                option(
+                  FollowMode.ptz,
+                  Icons.control_camera_rounded,
+                  'Seguir moviendo la cámara',
+                  ptz == null
+                      ? 'Solo en cámaras PTZ (esta no se mueve).'
+                      : 'Gira${ptz.zoom ? ' y hace zoom' : ''} para mantener a la persona al centro.',
+                  enabled: ptz != null,
+                ),
+                option(FollowMode.off, Icons.block_rounded, 'Apagado', 'Sin cajas ni seguimiento.'),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.outbox_rounded),
+                  title: const Text('Enviar a revisión', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Foto de ahora y lo último que detectó, para mandárselo a Claude.'),
+                  onTap: () => Navigator.of(ctx).pop('revision'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    _scheduleHide();
+    if (!mounted) return;
+    if (choice is FollowMode) {
+      _setFollow(choice);
+    } else if (choice == 'revision') {
+      await _sendReview();
+    }
+  }
+
+  /// Foto actual + registro del seguimiento, en un .zip para compartir.
+  Future<void> _sendReview() async {
+    final camera = widget.cameras[_index];
+    final photo = await _videoKeys[_index]?.currentState?.snapshot();
+    final ptz = _ptz[_index];
+    try {
+      await shareReview('CamPro_revision_vivo_${reviewStamp()}', {
+        if (photo != null) 'foto.jpg': photo,
+        'registro.json': prettyJson({
+          ...reviewHeader(),
+          'camara': camera.label,
+          'marca': camera.device.brand.name,
+          'canal': camera.channel,
+          'modo': _follow.name,
+          if (ptz != null) 'ptz': {'giro': ptz.panTilt, 'zoom': ptz.zoom},
+          'cajas_ahora': [
+            for (final t in _tracks) {'l': t.label, 's': (t.score * 100).round(), 'b': t.box.toList(), 'movida': t.hasMoved},
+          ],
+          'registro': _live?.log ?? const [],
+        }),
+      }, text: 'Revisión CamPro · ${camera.label}');
+    } catch (_) {
+      _snack('No se pudo armar el archivo para enviar.');
+    }
   }
 
   void _snack(String text) =>
@@ -159,6 +311,8 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
 
   @override
   void dispose() {
+    _live?.stop();
+    _ptzFollower?.dispose();
     _hideTimer?.cancel();
     _pages.dispose();
     if (widget.restoreSystemUi) {
@@ -216,17 +370,29 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                 : const PageScrollPhysics(),
             itemCount: count,
             onPageChanged: (i) {
+              final mode = _follow;
               setState(() {
                 _index = i;
                 _zoomed = false;
               });
               _detectPtz(i);
+              // El seguimiento pasa a la cámara nueva (con PTZ solo si se mueve).
+              if (mode != FollowMode.off) _setFollow(mode);
             },
             itemBuilder: (context, i) => _CameraPage(
               videoKey: _videoKeys.putIfAbsent(i, () => GlobalKey<LiveVideoState>()),
               camera: widget.cameras[i],
               quality: i == _index ? _quality : StreamQuality.sub,
               muted: i == _index ? _muted : true,
+              tracks: i == _index && _follow != FollowMode.off
+                  ? [
+                      for (final t in _tracks)
+                        t.id == _target?.id ? (TrackedBox(t.id, t.kind, 'Siguiendo', t.box, t.score)..hasMoved = t.hasMoved) : t,
+                    ]
+                  : null,
+              aspect: _aspect,
+              followBox: i == _index && _follow == FollowMode.zoom ? _target?.box : null,
+              followActive: i == _index && _follow == FollowMode.zoom,
               onTap: _toggleControls,
               onZoomChanged: (z) {
                 if (i == _index && z != _zoomed) setState(() => _zoomed = z);
@@ -283,9 +449,31 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                               const LiveClock(
                                 style: TextStyle(color: Colors.white70, fontSize: 11),
                               ),
+                              if (_follow != FollowMode.off && _tracks.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                FindingPills(
+                                  finding: Finding(items: [
+                                    for (final t in _tracks) Detection(kind: t.kind, label: t.label, score: t.score, box: t.box),
+                                  ]),
+                                ),
+                              ],
                             ],
                           ),
                         ),
+                        if (_detector == true)
+                          IconButton(
+                            tooltip: 'Seguimiento',
+                            onPressed: _followMenu,
+                            icon: Icon(
+                              switch (_follow) {
+                                FollowMode.off => Icons.person_search_outlined,
+                                FollowMode.boxes => Icons.crop_free_rounded,
+                                FollowMode.zoom => Icons.zoom_in_rounded,
+                                FollowMode.ptz => Icons.control_camera_rounded,
+                              },
+                              color: _follow == FollowMode.off ? Colors.white : personColor,
+                            ),
+                          ),
                         RecBadge(
                           device: camera.recordingSource.device,
                           channel: camera.recordingSource.channel,
@@ -412,7 +600,14 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                     key: ValueKey('ptz-$_index'),
                     support: ptz,
                     size: landscape ? 132 : 150,
-                    onInteract: _scheduleHide,
+                    onInteract: () {
+                      _scheduleHide();
+                      // Si la persona mueve el joystick, manda ella: el seguimiento PTZ se pausa.
+                      if (_follow == FollowMode.ptz) {
+                        _setFollow(FollowMode.boxes);
+                        _snack('Seguimiento con PTZ en pausa (usaste el joystick).');
+                      }
+                    },
                   ),
                 ),
               ),
@@ -433,12 +628,24 @@ class _CameraPage extends StatefulWidget {
     required this.onTap,
     required this.onZoomChanged,
     required this.onStatus,
+    this.tracks,
+    this.aspect = 16 / 9,
+    this.followBox,
+    this.followActive = false,
   });
 
   final GlobalKey<LiveVideoState> videoKey;
   final CameraRef camera;
   final StreamQuality quality;
   final bool muted;
+
+  /// Cajas a dibujar (null = seguimiento apagado).
+  final List<TrackedBox>? tracks;
+  final double aspect;
+
+  /// Persona a seguir con zoom digital (null = no se ve ahora).
+  final Box? followBox;
+  final bool followActive;
   final VoidCallback onTap;
   final ValueChanged<bool> onZoomChanged;
   final ValueChanged<LiveStatus> onStatus;
@@ -447,14 +654,62 @@ class _CameraPage extends StatefulWidget {
   State<_CameraPage> createState() => _CameraPageState();
 }
 
-class _CameraPageState extends State<_CameraPage> {
+class _CameraPageState extends State<_CameraPage> with SingleTickerProviderStateMixin {
   final _zoom = TransformationController();
   bool _zoomed = false;
+
+  // Zoom digital que sigue a la persona.
+  Ticker? _ticker;
+  Duration _lastTick = Duration.zero;
+  Size _view = Size.zero;
+  ({double scale, double tx, double ty}) _cur = (scale: 1, tx: 0, ty: 0);
+  ({double scale, double tx, double ty})? _goal;
+  DateTime _goalAt = DateTime(0);
+  DateTime _userUntil = DateTime(0);
 
   @override
   void initState() {
     super.initState();
     _zoom.addListener(_onZoom);
+  }
+
+  @override
+  void didUpdateWidget(_CameraPage old) {
+    super.didUpdateWidget(old);
+    final box = widget.followBox;
+    if (box != null && _view != Size.zero) {
+      _goal = followTransform(box, _view, widget.aspect);
+      _goalAt = DateTime.now();
+    }
+    final ticker = _ticker ??= createTicker(_tick);
+    if ((widget.followActive || old.followActive) && !ticker.isActive) {
+      final m = _zoom.value.storage;
+      _cur = (scale: m[0], tx: m[12], ty: m[13]);
+      _lastTick = Duration.zero;
+      ticker.start();
+    }
+  }
+
+  void _tick(Duration elapsed) {
+    if (DateTime.now().isBefore(_userUntil)) {
+      _lastTick = elapsed;
+      return;
+    }
+    final dt = _lastTick == Duration.zero ? 0.016 : (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    // Se mantiene un momento en el último lugar si la persona se pierde; luego vuelve.
+    final hold = widget.followActive && _goal != null && DateTime.now().difference(_goalAt) < const Duration(milliseconds: 2500);
+    final goal = hold ? _goal! : (scale: 1.0, tx: 0.0, ty: 0.0);
+    final k = 1 - math.exp(-dt / 0.45);
+    _cur = (
+      scale: _cur.scale + (goal.scale - _cur.scale) * k,
+      tx: _cur.tx + (goal.tx - _cur.tx) * k,
+      ty: _cur.ty + (goal.ty - _cur.ty) * k,
+    );
+    final done = !widget.followActive && (_cur.scale - 1).abs() < 0.005 && _cur.tx.abs() < 0.5 && _cur.ty.abs() < 0.5;
+    if (done) _cur = (scale: 1, tx: 0, ty: 0);
+    _zoom.value = Matrix4(_cur.scale, 0, 0, 0, 0, _cur.scale, 0, 0, 0, 0, 1, 0, _cur.tx, _cur.ty, 0, 1);
+    if (done) _ticker?.stop();
   }
 
   void _onZoom() {
@@ -467,6 +722,7 @@ class _CameraPageState extends State<_CameraPage> {
 
   @override
   void dispose() {
+    _ticker?.dispose();
     _zoom.removeListener(_onZoom);
     _zoom.dispose();
     super.dispose();
@@ -484,15 +740,31 @@ class _CameraPageState extends State<_CameraPage> {
             ? adapterFor(camera.device.brand).rtspUrl(camera.device, camera.channel, StreamQuality.sub)
             : null;
 
+    final tracks = widget.tracks;
     return GestureDetector(
       onTap: widget.onTap,
-      onDoubleTap: () => _zoom.value = Matrix4.identity(),
-      child: InteractiveViewer(
+      onDoubleTap: () {
+        _zoom.value = Matrix4.identity();
+        _cur = (scale: 1, tx: 0, ty: 0);
+      },
+      child: LayoutBuilder(builder: (context, box) {
+        _view = Size(box.maxWidth, box.maxHeight);
+        return InteractiveViewer(
         transformationController: _zoom,
         minScale: 1,
         maxScale: 6,
         panEnabled: _zoomed,
-        child: LiveVideo(
+        // Si la persona hace zoom con los dedos, el seguimiento espera.
+        onInteractionStart: (_) => _userUntil = DateTime.now().add(const Duration(seconds: 4)),
+        onInteractionEnd: (_) {
+          final m = _zoom.value.storage;
+          _cur = (scale: m[0], tx: m[12], ty: m[13]);
+          _userUntil = DateTime.now().add(const Duration(seconds: 4));
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            LiveVideo(
           key: widget.videoKey,
           url: url,
           fallbackUrl: fallback,
@@ -506,7 +778,12 @@ class _CameraPageState extends State<_CameraPage> {
           compact: false,
           onStatus: widget.onStatus,
         ),
-      ),
+            if (tracks != null)
+              IgnorePointer(child: TrackingOverlay(tracks: tracks, videoAspect: widget.aspect)),
+          ],
+        ),
+      );
+      }),
     );
   }
 }

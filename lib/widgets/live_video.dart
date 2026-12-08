@@ -355,6 +355,22 @@ class LiveVideoState extends State<LiveVideo> with WidgetsBindingObserver {
     }
   }
 
+  /// Cuadro actual sin comprimir (BGRA), con su ancho y alto: para buscar
+  /// personas en vivo sin el costo de armar un JPEG.
+  Future<(Uint8List, int, int)?> rawFrame() async {
+    if (!_hasVideo) return null;
+    final w = _player.state.width ?? 0;
+    final h = _player.state.height ?? 0;
+    if (w == 0 || h == 0) return null;
+    try {
+      final raw = await _player.screenshot(format: null);
+      if (raw == null || raw.length < w * h * 4) return null;
+      return (raw, w, h);
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _scheduleRetry(Duration delay) {
     _retryTimer?.cancel();
     _retryTimer = Timer(delay, () {
