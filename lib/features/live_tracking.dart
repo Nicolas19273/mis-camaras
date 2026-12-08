@@ -114,7 +114,9 @@ class PtzFollower {
   bool _disposed = false;
   Object? _home;
 
-  static const deadZone = 0.12;
+  /// Solo se corrige si la persona sale del tercio central (con 0,12 la
+  /// cámara corregía demasiado seguido en la prueba real y se pasaba).
+  static const deadZone = 0.18;
 
   /// Espera después de cada pulso para ver el resultado (retraso del video).
   static const settle = Duration(milliseconds: 900);
@@ -166,18 +168,21 @@ class PtzFollower {
     final off = ex.abs() > deadZone || ey.abs() > deadZone;
 
     if (d.canCenter) {
-      final small = support.zoom && b.h < 0.22 && _framings < 4;
+      // Si la caja toca el borde, la persona se ve cortada (va entrando o
+      // saliendo): se centra pero no se hace zoom.
+      final partial = b.l < 0.02 || b.t < 0.02 || b.r > 0.98 || b.b > 0.98;
+      final small = support.zoom && b.h < 0.22 && _framings < 4 && !partial;
       if (small) {
         d.centerOn(b.cx, b.cy, frame: frameFor(b.cx, b.cy, b.h));
         _framings++;
         _moved = true;
         onCommand?.call('encuadrar', ex, -ey, 1, 0);
-        _busyUntil = now.add(const Duration(milliseconds: 2500));
+        _busyUntil = now.add(const Duration(milliseconds: 3000));
       } else if (off) {
         d.centerOn(b.cx, b.cy);
         _moved = true;
         onCommand?.call('centrar', ex, -ey, 0, 0);
-        _busyUntil = now.add(const Duration(milliseconds: 1800));
+        _busyUntil = now.add(const Duration(milliseconds: 2500));
       } else if (support.zoom && b.h > 0.8) {
         d.zoom(-1);
         _pulse(350);

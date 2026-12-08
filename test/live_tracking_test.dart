@@ -174,6 +174,16 @@ void main() {
       expect(d.calls, ['centrar 0.18 0.50', 'stop', 'volver casa']);
     });
 
+    test('persona cortada en el borde: centra pero no hace zoom', () async {
+      final d = _Fake3D();
+      final f = PtzFollower(PtzSupport(panTilt: true, zoom: true, driver: d));
+      await Future<void>.delayed(Duration.zero);
+      f.update(_person(1, const Box(0.20, 0.82, 0.32, 1.0)));
+      expect(d.calls.single, startsWith('centrar'));
+      f.dispose(restore: false);
+      expect(d.calls.last, 'stop');
+    });
+
     test('rectángulo para encuadrar: persona al 45% y dentro del cuadro', () {
       final r = PtzFollower.frameFor(0.95, 0.5, 0.09);
       expect(r.$4 - r.$2, closeTo(0.2, 1e-9));
