@@ -375,9 +375,12 @@ class EventThumbs {
           final ga = await Detector.grayOf(shots[0]);
           final gb = await Detector.grayOf(shots[1]);
           if (ga != null && gb != null && ga.$2 == gb.$2 && ga.$3 == gb.$3) {
+            final other = list[1 - pick];
             chosen = Finding(
               aspect: chosen.aspect,
-              items: [for (final d in chosen.items) d.withMoved(boxMoved(ga.$1, gb.$1, ga.$2, ga.$3, d.box))],
+              items: [
+                for (final d in chosen.items) d.withMoved(movedBetween(d, other, boxMoved(ga.$1, gb.$1, ga.$2, ga.$3, d.box))),
+              ],
             );
           }
         }

@@ -132,6 +132,15 @@ void main() {
     });
   });
 
+  test('una persona dentro de un auto cuenta como el auto', () {
+    final auto = Detection(kind: DetKind.vehicle, label: 'Vehículo', score: 0.5, box: const Box(0.313, 0.34, 0.387, 0.412));
+    final dentro = Detection(kind: DetKind.person, label: 'Persona', score: 0.5, box: const Box(0.331, 0.345, 0.367, 0.408));
+    final alLado = Detection(kind: DetKind.person, label: 'Persona', score: 0.6, box: const Box(0.40, 0.30, 0.43, 0.42));
+    final kept = suppress([auto, dentro, alLado]);
+    expect(kept.where((d) => d.kind == DetKind.person).length, 1);
+    expect(kept.any((d) => d.kind == DetKind.vehicle), isTrue);
+  });
+
   group('recortes', () {
     test('cuadro ancho: entero + dos mitades', () {
       expect(cropsFor(1920, 1080).length, 3);
@@ -247,10 +256,23 @@ void main() {
       expect(visibleFinding(f, otros).any, isFalse);
       // Si solo se vio una vez antes, todavía se muestra.
       expect(visibleFinding(f, otros.take(1)).any, isTrue);
-      // Si se movió, se muestra siempre.
-      expect(visibleFinding(Finding(items: [p(ropa, moved: true)]), otros).any, isTrue);
+      // Repetido en el mismo lugar: aunque cambien pixeles (planta con viento) se esconde...
+      expect(visibleFinding(Finding(items: [p(ropa, moved: true)]), otros).any, isFalse);
+      // ...salvo que sea muy seguro y se haya movido.
+      expect(visibleFinding(Finding(items: [p(ropa, moved: true, score: 0.9)]), otros).any, isTrue);
       expect(staticSpots([f, ...otros]).length, 1);
       expect(staticSpots([f, otros.first]), isEmpty);
+    });
+
+    test('planta que se mece: misma caja en los dos cuadros = quieta', () {
+      final planta = p(const Box(0.43, 0.32, 0.46, 0.43));
+      final otroCuadro = Finding(items: [p(const Box(0.431, 0.322, 0.459, 0.43))]);
+      // Cambiaron pixeles (viento), pero está en el mismo lugar.
+      expect(movedBetween(planta, otroCuadro, true), isFalse);
+      // Una persona que camina aparece en otro lado en el segundo cuadro.
+      final camina = Finding(items: [p(const Box(0.50, 0.32, 0.53, 0.43))]);
+      expect(movedBetween(planta, camina, true), isTrue);
+      expect(movedBetween(planta, Finding.empty, null), isNull);
     });
 
     test('foto de noche (sin color)', () {

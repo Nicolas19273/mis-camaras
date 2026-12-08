@@ -242,29 +242,39 @@ bool? boxMoved(Uint8List a, Uint8List b, int w, int h, Box box) {
   return fIn >= 0.04 && fIn >= 2 * fAll;
 }
 
+/// Si lo detectado se movió de verdad entre dos cuadros del movimiento.
+/// Una planta o un poste que el viento mueve cambia pixeles pero sigue en el
+/// mismo lugar: si en el otro cuadro aparece casi la misma caja, está quieto.
+bool? movedBetween(Detection d, Finding other, bool? pixelsChanged) {
+  final sameSpot = other.items.any((x) => x.kind == d.kind && x.box.iou(d.box) >= 0.8);
+  if (sameSpot) return false;
+  return pixelsChanged;
+}
+
 /// Lo que se muestra de un movimiento: se esconde lo que no se movió entre
 /// los dos cuadros (ropa colgada, bolsos, plantas, autos estacionados) y lo
 /// que aparece casi en el mismo lugar en varios movimientos de la misma
-/// cámara sin haberse movido nunca.
+/// cámara (salvo algo muy seguro que además se movió).
 Finding visibleFinding(Finding f, Iterable<Finding> sameCamera, {int repeats = 2}) {
   final others = sameCamera.toList();
   return f.keep((i, d) {
-    if (d.moved == true) return true;
     if (d.moved == false && d.score < 0.85) return false;
     var seen = 0;
     for (final o in others) {
-      if (o.items.any((x) => x.kind == d.kind && x.moved != true && x.box.iou(d.box) >= 0.6)) {
-        if (++seen >= repeats) return false;
+      if (o.items.any((x) => x.kind == d.kind && x.box.iou(d.box) >= 0.6)) {
+        if (++seen >= repeats) return d.moved == true && d.score >= 0.8;
       }
     }
     return true;
   });
 }
 
-/// Cajas que se repiten quietas en la historia de una cámara (para no
-/// marcarlas al ver la grabación).
+/// Lugares de la historia de una cámara donde se repite algo que no es una
+/// persona de verdad (para no marcarlos al ver en vivo o la grabación).
 List<Detection> staticSpots(Iterable<Finding> history, {int repeats = 3}) {
-  final all = [for (final f in history) ...f.items.where((d) => d.moved != true)];
+  final all = [
+    for (final f in history) ...f.items.where((d) => d.moved != true || d.score < 0.8),
+  ];
   final spots = <Detection>[];
   for (final d in all) {
     if (spots.any((s) => s.kind == d.kind && s.box.iou(d.box) >= 0.6)) continue;
@@ -424,7 +434,9 @@ List<Detection> decodeDetections({
   return out;
 }
 
-/// Junta las detecciones repetidas (de recortes que se traslapan).
+/// Junta las detecciones repetidas (de recortes que se traslapan). Una
+/// "persona" casi entera dentro de un vehículo es el conductor o un error:
+/// cuenta como el vehículo.
 List<Detection> suppress(List<Detection> all, {double iou = 0.45, double contained = 0.75}) {
   final sorted = [...all]..sort((a, b) => b.score.compareTo(a.score));
   final kept = <Detection>[];
@@ -432,7 +444,9 @@ List<Detection> suppress(List<Detection> all, {double iou = 0.45, double contain
     final dup = kept.any((k) => k.kind == d.kind && (k.box.iou(d.box) > iou || k.box.containment(d.box) > contained));
     if (!dup) kept.add(d);
   }
-  return kept;
+  bool insideVehicle(Detection p) => kept.any((v) =>
+      v.kind == DetKind.vehicle && p.box.area <= v.box.area && v.box.intersection(p.box) >= 0.8 * p.box.area);
+  return [for (final d in kept) if (d.kind != DetKind.person || !insideVehicle(d)) d];
 }
 
 // --- Seguimiento (en la reproducción) --------------------------------------------------

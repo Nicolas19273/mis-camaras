@@ -26,7 +26,12 @@ enum FollowMode {
 /// lugar donde siempre aparece algo quieto (ropa colgada, bolsos, autos estacionados).
 List<TrackedBox> filterTracks(List<TrackedBox> tracks, List<Detection> staticSpots) => [
       for (final t in tracks)
-        if ((t.hasMoved || t.score >= 0.85) && !staticSpots.any((s) => s.kind == t.kind && s.box.iou(t.box) >= 0.5)) t,
+        // Visto en al menos dos cuadros seguidos (no un destello), que se haya
+        // movido (o muy seguro) y que no esté en un lugar donde siempre aparece algo.
+        if (t.seen >= 2 &&
+            (t.hasMoved || t.score >= 0.85) &&
+            !staticSpots.any((s) => s.kind == t.kind && s.box.iou(t.box) >= 0.5))
+          t,
     ];
 
 /// Elige a quién seguir: la persona que ya se venía siguiendo mientras se

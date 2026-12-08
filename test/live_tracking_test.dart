@@ -19,8 +19,10 @@ class _FakeDriver extends PtzDriver {
   void stop() => calls.add('stop');
 }
 
-TrackedBox _person(int id, Box b, {double score = 0.8, bool moved = true}) =>
-    TrackedBox(id, DetKind.person, 'Persona', b, score)..hasMoved = moved;
+TrackedBox _person(int id, Box b, {double score = 0.8, bool moved = true, int seen = 2}) =>
+    TrackedBox(id, DetKind.person, 'Persona', b, score)
+      ..hasMoved = moved
+      ..seen = seen;
 
 void main() {
   group('qué se marca', () {
@@ -30,7 +32,8 @@ void main() {
       final camina = _person(3, const Box(0.6, 0.1, 0.7, 0.9));
       final enRopa = _person(4, const Box(0.8, 0.1, 0.95, 0.9));
       const ropa = Detection(kind: DetKind.person, label: 'Persona', score: 0.6, box: Box(0.8, 0.1, 0.95, 0.9));
-      final shown = filterTracks([quieto, seguro, camina, enRopa], const [ropa]);
+      final destello = _person(5, const Box(0.5, 0.5, 0.55, 0.7), seen: 1);
+      final shown = filterTracks([quieto, seguro, camina, enRopa, destello], const [ropa]);
       expect(shown.map((t) => t.id), [2, 3]);
     });
   });
