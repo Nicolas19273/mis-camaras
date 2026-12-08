@@ -1,0 +1,150 @@
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095450825392
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451200128
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451509152
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095450680944
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095450615824
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451337472
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451094160
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451120208
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451243344
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451578416
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095451243344 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095451094160 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095451578416 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095451120208 1280 720
+I/native  ( 6853): I0000 00:00:1796746779.726951    7239 text_classifier.cc:32] Creating classifier TfliteTextClassifier
+I/native  ( 6853): I0000 00:00:1796746779.740669    7239 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+I/tflite  ( 6853): Initialized TensorFlow Lite runtime.
+I/native  ( 6853): I0000 00:00:1796746779.811250    7251 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+I/native  ( 6853): I0000 00:00:1796746779.811985    7251 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+I/native  ( 6853): I0000 00:00:1796746779.815231    7251 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+I/tflite  ( 6853): Created TensorFlow Lite XNNPACK delegate for CPU.
+I/native  ( 6853): I0000 00:00:1796746779.819731    7239 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+I/native  ( 6853): I0000 00:00:1796746779.820176    7239 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+I/native  ( 6853): I0000 00:00:1796746779.820555    7239 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+I/native  ( 6853): I0000 00:00:1796746779.820997    7239 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/native  ( 6853): I0000 00:00:1796746779.825435    7240 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/tflite  ( 6853): Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+I/flutter ( 6853): [detector] en fila 960x540
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451094160
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451120208
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451243344
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451578416
+I/flutter ( 6853): [detector] 5 en 13438 ms
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 12959 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743934000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743387000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#4#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#4#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 21482 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 21743 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 60 ms
+I/flutter ( 6853): [detector] 5 en 40786 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 listo en 41219 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 listo en 120 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 84 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 131 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452613232
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095452613232 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095452613232
+I/flutter ( 6853): [detector] 5 en 64271 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796744481000 listo en 65120 ms
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451391344
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095450930768
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451480144
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451061008
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452050832
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452188768
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451480144
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451061008
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451391344
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095450930768
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095452188768 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095452050832 1280 720
+I/flutter ( 6853): [detector] 5 en 85777 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743934000 listo en 87006 ms
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095450730080
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451121392
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452253888
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452551072
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095450730080
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095451121392
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095452253888
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.dispose: 125095452551072
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/flutter ( 6853): media_kit: Emulator detected.
+I/flutter ( 6853): media_kit: Enforcing S/W rendering.
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095451449360
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095450908272
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.create: 125095452288816
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095450908272 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095452288816 1280 720
+I/VideoOutputManager( 6853): com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: 125095451449360 1280 720
+I/flutter ( 6853): [detector] 5 en 108179 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743387000 listo en 109788 ms

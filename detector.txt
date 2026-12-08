@@ -1,0 +1,48 @@
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 13438 ms
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 12959 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743934000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743387000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#2#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#4#1796745575000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [miniatura] evt:demo-nvr#4#1796745028000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 21482 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 21743 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 60 ms
+I/flutter ( 6853): [detector] 5 en 40786 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 listo en 41219 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745575000 listo en 120 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 84 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 foto=true visto=true detector=true
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796745028000 listo en 131 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#3#1796744481000 foto=true visto=false detector=true
+I/flutter ( 6853): [detector] en fila 960x540
+I/flutter ( 6853): [detector] 5 en 64271 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796744481000 listo en 65120 ms
+I/flutter ( 6853): [detector] 5 en 85777 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743934000 listo en 87006 ms
+I/flutter ( 6853): [detector] 5 en 108179 ms
+I/flutter ( 6853): [miniatura] evt:demo-nvr#1#1796743387000 listo en 109788 ms

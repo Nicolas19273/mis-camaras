@@ -1,0 +1,80 @@
+I/flutter ( 6853): [capturas] captura: 10-menu-camara
+I/flutter ( 6853): [capturas] captura: 11-pantalla-completa
+I/flutter ( 6853): [capturas] captura: 12-pantalla-completa-controles
+I/flutter ( 6853): [capturas] --- renombrar cámara
+I/flutter ( 6853): [capturas] captura: 13-renombrar
+I/flutter ( 6853): [capturas] --- mosaico a pantalla completa
+I/flutter ( 6853): [capturas] captura: 14-mosaico-completo
+I/flutter ( 6853): [capturas] --- grabación (desde el menú de la cámara)
+I/flutter ( 6853): [capturas] no encontré: Found 0 widgets with text "Grabación": []
+I/flutter ( 6853): [capturas] --- reparar conexión con el NVR
+I/flutter ( 6853): [capturas] captura: 15-reparar-nvr
+I/flutter ( 6853): [capturas] captura: 16-reparar-nvr-abajo
+I/flutter ( 6853): [capturas] --- pestaña Equipos
+I/flutter ( 6853): [capturas] captura: 17-equipos
+I/flutter ( 6853): [capturas] --- menú de un equipo
+I/flutter ( 6853): [capturas] captura: 18-equipo-menu
+I/flutter ( 6853): [capturas] --- ficha de un equipo
+I/flutter ( 6853): [capturas] captura: 19-ficha-equipo
+I/flutter ( 6853): [capturas] captura: 20-ficha-equipo-abajo
+I/flutter ( 6853): [capturas] captura: 21-equipo-formulario
+I/flutter ( 6853): [capturas] captura: 22-equipo-formulario-abajo
+I/flutter ( 6853): [capturas] --- herramientas del NVR
+I/flutter ( 6853): [capturas] captura: 23-grabacion-ficha
+I/flutter ( 6853): [capturas] captura: 24-grabacion-ficha-abajo
+I/flutter ( 6853): [capturas] captura: 25-cambiar-ip
+I/flutter ( 6853): [capturas] captura: 26-nombres-camaras
+I/flutter ( 6853): [capturas] --- mover equipos
+I/flutter ( 6853): [capturas] no encontré: Mover equipos
+I/flutter ( 6853): [capturas] --- chequeo general
+I/flutter ( 6853): [capturas] captura: 27-chequeo-general
+I/flutter ( 6853): [capturas] --- buscar en mi red
+I/flutter ( 6853): [capturas] captura: 28-buscar-en-red
+I/flutter ( 6853): [capturas] --- grupos
+I/flutter ( 6853): [capturas] captura: 29-grupos
+I/flutter ( 6853): [capturas] --- pestaña Inicio
+I/flutter ( 6853): [capturas] captura: 30-cliente
+I/flutter ( 6853): [capturas] captura: 31-cliente-abajo
+I/flutter ( 6853): [capturas] captura: 32-cliente-final
+I/flutter ( 6853): [capturas] --- patentes
+I/flutter ( 6853): [capturas] captura: 33-patentes
+I/flutter ( 6853): [capturas] captura: 34-patentes-camaras
+I/flutter ( 6853): [capturas] captura: 35-patentes-lector
+I/flutter ( 6853): [capturas] --- detector (foto HD de la cámara simulada)
+I/flutter ( 6853): [capturas] detector listo: true  · foto 168991 bytes
+I/flutter ( 6853): [capturas] detector: 3 personas, 2 animales (3 personas · 2 animales) en 13468 ms
+I/flutter ( 6853): [capturas] modelo: entrada 448x448 byte · salidas [[1, 25, 4], [1, 25], [1, 25], [1]] [StatefulPartitionedCall:3, StatefulPartitionedCall:2, StatefulPartitionedCall:1, StatefulPartitionedCall:0] · 90 etiquetas
+I/flutter ( 6853): [capturas] error: null
+I/flutter ( 6853): [capturas] detector (2ª): 3 personas · 2 animales en 12982 ms · error: null
+I/flutter ( 6853): [capturas]   Animal 80% Box(0.51, 0.237, 0.655, 0.692)
+I/flutter ( 6853): [capturas]   Animal 68% Box(0.696, 0.281, 0.985, 0.735)
+I/flutter ( 6853): [capturas]   Persona 66% Box(0.042, 0.606, 0.061, 0.705)
+I/flutter ( 6853): [capturas]   Persona 60% Box(0.769, 0.217, 0.851, 0.365)
+I/flutter ( 6853): [capturas]   Persona 58% Box(0.078, 0.66, 0.101, 0.765)
+I/flutter ( 6853): [capturas] --- fotos de los movimientos (el emulador no saca fotos del video)
+I/flutter ( 6853): [capturas] fotos preparadas: 20
+I/flutter ( 6853): [capturas] --- resumen del día
+I/flutter ( 6853): [capturas] captura: 36-resumen
+I/flutter ( 6853): [capturas] captura: 37-resumen-abajo
+I/flutter ( 6853): [capturas] captura: 38-resumen-personas
+I/flutter ( 6853): [capturas] captura: 39-resumen-animales
+I/flutter ( 6853): [capturas] captura: 40-reproduccion
+I/flutter ( 6853): [capturas] captura: 41-reproduccion-seguimiento
+I/flutter ( 6853): [capturas] --- comandos de voz
+I/flutter ( 6853): [capturas] captura: 42-voz
+I/flutter ( 6853): [capturas] --- foto hd
+I/flutter ( 6853): [capturas] captura: 43-foto-hd
+I/flutter ( 6853): [capturas] captura: 44-foto-hd-patente
+I/flutter ( 6853): [capturas] --- guía (menú)
+I/flutter ( 6853): [capturas] no encontré: Guía
+D/EGL_emulation( 6853): app_time_stats: avg=167.35ms min=147.27ms max=207.78ms count=7
+I/flutter ( 6853): 05:47 +1: (tearDownAll)
+D/PipelineManager( 6853): OCR process succeeded via visionkit pipeline.
+D/TransportRuntime.SQLiteEventStore( 6853): Storing event with priority=VERY_LOW, name=FIREBASE_ML_SDK for destination cct
+D/TransportRuntime.JobInfoScheduler( 6853): Upload for context TransportContext(cct, VERY_LOW, MSRodHRwczovL2ZpcmViYXNlbG9nZ2luZy5nb29nbGVhcGlzLmNvbS92MGNjL2xvZy9iYXRjaD9mb3JtYXQ9anNvbl9wcm90bzNc) is already scheduled. Returning...
+D/TransportRuntime.SQLiteEventStore( 6853): Storing event with priority=VERY_LOW, name=FIREBASE_ML_SDK for destination cct
+D/TransportRuntime.JobInfoScheduler( 6853): Upload for context TransportContext(cct, VERY_LOW, MSRodHRwczovL2ZpcmViYXNlbG9nZ2luZy5nb29nbGVhcGlzLmNvbS92MGNjL2xvZy9iYXRjaD9mb3JtYXQ9anNvbl9wcm90bzNc) is already scheduled. Returning...
+I/Choreographer( 6853): Skipped 117 frames!  The application may be doing too much work on its main thread.
+I/OpenGLRenderer( 6853): Davey! duration=1982ms; Flags=0, FrameTimelineVsyncId=112057, IntendedVsync=841299541940, Vsync=843249541745, InputEventId=0, HandleInputStart=843257205953, AnimationStart=843257223877, PerformTraversalsStart=843257225593, DrawStart=843258246203, FrameDeadline=841316208606, FrameInterval=843255218528, FrameStartTime=16666665, SyncQueued=843258497881, SyncStart=843258530242, IssueDrawCommandsStart=843259273248, SwapBuffers=843261285525, FrameCompleted=843282567564, DequeueBufferDuration=832026, QueueBufferDuration=6778680, GpuCompleted=843281651715, SwapBuffersCompleted=843282567564, DisplayPresentTime=72057628415623371, CommandSubmissionCompleted=843261285525, 
+I/flutter ( 6853): 05:49 +2: All tests passed!
+All tests passed.
