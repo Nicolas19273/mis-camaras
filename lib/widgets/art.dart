@@ -334,8 +334,11 @@ class _RecPulseState extends State<RecPulse> with SingleTickerProviderStateMixin
                     border: Border.all(color: c.withValues(alpha: 0.6), width: 2),
                     boxShadow: [BoxShadow(color: c.withValues(alpha: 0.25 + 0.25 * beat), blurRadius: 16 + 14 * beat)],
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  padding: EdgeInsets.all(s * 0.07),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         width: s * (0.12 + 0.02 * beat),
@@ -347,6 +350,7 @@ class _RecPulseState extends State<RecPulse> with SingleTickerProviderStateMixin
                           textAlign: TextAlign.center,
                           style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: s * 0.075, letterSpacing: 1.5)),
                     ],
+                  ),
                   ),
                 ),
               ],
