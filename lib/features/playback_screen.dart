@@ -273,6 +273,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           const BackButton(color: Colors.white),
                           Expanded(
                             child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(widget.camera.label,

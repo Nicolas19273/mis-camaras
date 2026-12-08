@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -334,10 +335,12 @@ class EventThumbs {
           if (b != null && b.isNotEmpty) shots.add(b);
         }
       }
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) debugPrint('[miniatura] ${job.key}: error $e');
     } finally {
       await player.dispose();
     }
+    if (kDebugMode) debugPrint('[miniatura] ${job.key}: ${shots.length} cuadros (${player.state.width ?? 0}x${player.state.height ?? 0})');
     if (shots.isEmpty) {
       _finish(job, EventAnalysis.none);
       return;

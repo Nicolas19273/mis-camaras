@@ -143,7 +143,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: true
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: app
           script: |
@@ -158,6 +158,7 @@ jobs:
           [ -s capturas-app.tar ] && tar -xf capturas-app.tar -C resultado --strip-components=2 || true
           [ -d app/capturas ] && cp -n app/capturas/*.png resultado/ 2>/dev/null || true
           grep '\[capturas\]' drive.log > resultado/registro.txt || true
+          grep -iE '\[miniatura\]|\[detector\]|mpv|media_kit|tflite|litert' drive.log | tail -n 150 > resultado/medios.txt || true
           tail -n 80 drive.log > resultado/final-del-log.txt || true
           cp mediamtx.log isapi.log resultado/; tail -n 30 ffmpeg.log > resultado/ffmpeg.log 2>/dev/null || true
           ls -la resultado

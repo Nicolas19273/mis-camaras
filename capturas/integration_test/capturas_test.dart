@@ -15,6 +15,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:mis_camaras/app.dart';
+import 'package:mis_camaras/features/detector.dart';
 import 'package:mis_camaras/models/device.dart';
 import 'package:mis_camaras/models/profile.dart';
 import 'package:mis_camaras/services/app_store.dart';
@@ -503,6 +504,30 @@ void main() {
         await espera(9000);
         await captura('patentes-lector');
         await atras();
+      });
+
+      await paso('detector (foto HD de la cámara simulada)', () async {
+        try {
+          final cliente = HttpClient();
+          final pedido = await cliente.getUrl(Uri.parse('http://$anfitrion:8080/ISAPI/Streaming/channels/101/picture'));
+          final respuesta = await pedido.close();
+          final bytes = <int>[];
+          await for (final parte in respuesta) {
+            bytes.addAll(parte);
+          }
+          cliente.close();
+          final ok = await Detector.instance.ready;
+          registro.add('detector listo: $ok ${Detector.instance.error ?? ''} · foto ${bytes.length} bytes');
+          final inicio = DateTime.now();
+          final f = await Detector.instance.detectImage(Uint8List.fromList(bytes));
+          final ms = DateTime.now().difference(inicio).inMilliseconds;
+          registro.add('detector: ${f == null ? 'sin resultado' : '${f.persons} personas, ${f.animals} animales (${f.describe()})'} en $ms ms');
+          for (final d in f?.items ?? const []) {
+            registro.add('  ${d.label} ${(d.score * 100).round()}% ${d.box}');
+          }
+        } catch (e) {
+          registro.add('detector falló: $e');
+        }
       });
 
       await paso('resumen del día', () async {
