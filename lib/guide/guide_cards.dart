@@ -184,7 +184,7 @@ class GuideActionCard extends StatelessWidget {
             title = 'Equipo que estás configurando';
             body = _PickDevice(session: session);
           case GuideAction.openWeb:
-            title = 'Atajos';
+            title = 'Abrir su página web';
             body = _OpenWeb(session: session);
           case GuideAction.network:
             body = d == null || !NetworkConfig.supports(d)
@@ -347,9 +347,9 @@ class _OpenWeb extends StatelessWidget {
       _ => <String>[],
     };
     final targets = <(String, String)>[
-      if (d != null) ('${d.name} (${d.host})', 'http://${d.host}${d.httpPort == 80 ? '' : ':${d.httpPort}'}'),
+      if (d != null) ('${d.name} · ${d.host}', 'http://${d.host}${d.httpPort == 80 ? '' : ':${d.httpPort}'}'),
       for (final ip in defaults)
-        if (d?.host != ip) ('IP de fábrica $ip', 'http://$ip'),
+        if (d?.host != ip) ('$ip (de fábrica)', 'http://$ip'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -364,7 +364,7 @@ class _OpenWeb extends StatelessWidget {
                 }
               },
               icon: const Icon(Icons.open_in_browser_rounded, size: 18),
-              label: Text('Abrir página web · $label', overflow: TextOverflow.ellipsis),
+              label: Text('Abrir $label', overflow: TextOverflow.ellipsis),
             ),
           ),
         if (session.hasClient)

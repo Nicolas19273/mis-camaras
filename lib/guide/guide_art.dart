@@ -198,7 +198,7 @@ class _ConnectDiagramState extends State<ConnectDiagram> with SingleTickerProvid
   Widget build(BuildContext context) {
     final c = widget.color;
     return SizedBox(
-      height: 190,
+      height: 250,
       child: Stack(
         children: [
           Positioned.fill(
@@ -209,17 +209,17 @@ class _ConnectDiagramState extends State<ConnectDiagram> with SingleTickerProvid
                   t: loop.value,
                   color: c,
                   lines: const [
-                    (Offset(0.5, 0.17), Offset(0.5, 0.47)),
-                    (Offset(0.5, 0.53), Offset(0.18, 0.80)),
-                    (Offset(0.5, 0.53), Offset(0.5, 0.80)),
-                    (Offset(0.5, 0.53), Offset(0.82, 0.80)),
+                    (Offset(0.5, 0.27), Offset(0.5, 0.37)),
+                    (Offset(0.5, 0.66), Offset(0.2, 0.78)),
+                    (Offset(0.5, 0.66), Offset(0.5, 0.78)),
+                    (Offset(0.5, 0.66), Offset(0.8, 0.78)),
                   ],
                 ),
               ),
             ),
           ),
           Align(alignment: const Alignment(0, -1), child: _Node(Icons.router_rounded, 'Router', c)),
-          Align(alignment: const Alignment(0, -0.05), child: _Node(Icons.dns_rounded, 'Grabador', c, size: 52)),
+          Align(alignment: const Alignment(0, 0.02), child: _Node(Icons.dns_rounded, 'Grabador', c, size: 52)),
           Align(alignment: const Alignment(-0.68, 1), child: _Node(Icons.videocam_rounded, 'Cámara', c, size: 40)),
           Align(alignment: const Alignment(0, 1), child: _Node(Icons.videocam_rounded, 'Cámara', c, size: 40)),
           Align(alignment: const Alignment(0.68, 1), child: _Node(Icons.videocam_rounded, 'Cámara', c, size: 40)),
@@ -371,7 +371,6 @@ class _FinishArtState extends State<FinishArt> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.color;
     return SizedBox(
       height: 180,
       child: AnimatedBuilder(
@@ -400,7 +399,7 @@ class _FinishArtState extends State<FinishArt> with SingleTickerProviderStateMix
                 bottom: 0,
                 child: Opacity(
                   opacity: ((_c.value - 0.35) / 0.3).clamp(0.0, 1.0),
-                  child: Text('¡Instalación completa!', style: TextStyle(color: c, fontWeight: FontWeight.w800)),
+                  child: const Text('¡Instalación completa!', style: TextStyle(color: AppColors.live, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],

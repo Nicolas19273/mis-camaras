@@ -197,7 +197,6 @@ GuideStep _test(String app) => GuideStep(
       title: 'Prueba desde fuera',
       subtitle: 'La prueba de verdad: sin el WiFi del cliente.',
       icon: Icons.signal_cellular_alt_rounded,
-      art: GuideArt.phone,
       instructions: [
         'En el celular del cliente **apaga el WiFi** y usa **datos móviles**.',
         'Abre **$app**: todas las cámaras deben verse **en vivo**.',

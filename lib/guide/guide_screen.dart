@@ -187,7 +187,10 @@ class _GuideScreenState extends State<GuideScreen> {
   Widget build(BuildContext context) {
     final step = steps[_index];
     final last = _index == steps.length - 1;
-    return Scaffold(
+    // Toda la guía con el color de la marca (botones, enlaces, barra).
+    return Theme(
+      data: buildTheme(g.color),
+      child: Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
@@ -311,6 +314,7 @@ class _GuideScreenState extends State<GuideScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
