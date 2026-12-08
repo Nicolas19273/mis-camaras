@@ -15,6 +15,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:mis_camaras/app.dart';
+import 'package:mis_camaras/features/day_summary.dart';
 import 'package:mis_camaras/features/detector.dart';
 import 'package:mis_camaras/models/device.dart';
 import 'package:mis_camaras/models/profile.dart';
@@ -506,6 +507,7 @@ void main() {
         await atras();
       });
 
+      List<int> escena = const [];
       await paso('detector (foto HD de la cámara simulada)', () async {
         try {
           final cliente = HttpClient();
@@ -516,18 +518,41 @@ void main() {
             bytes.addAll(parte);
           }
           cliente.close();
+          escena = bytes;
           final ok = await Detector.instance.ready;
           registro.add('detector listo: $ok ${Detector.instance.error ?? ''} · foto ${bytes.length} bytes');
           final inicio = DateTime.now();
           final f = await Detector.instance.detectImage(Uint8List.fromList(bytes));
           final ms = DateTime.now().difference(inicio).inMilliseconds;
           registro.add('detector: ${f == null ? 'sin resultado' : '${f.persons} personas, ${f.animals} animales (${f.describe()})'} en $ms ms');
+          registro.add('modelo: ${Detector.instance.describe()}');
+          registro.add('error: ${Detector.instance.error}');
+          // Una segunda vez (ya caliente) para medir.
+          final t2 = DateTime.now();
+          final f2 = await Detector.instance.detectImage(Uint8List.fromList(bytes));
+          registro.add('detector (2ª): ${f2?.describe() ?? 'sin resultado'} en ${DateTime.now().difference(t2).inMilliseconds} ms · error: ${Detector.instance.error}');
           for (final d in f?.items ?? const []) {
             registro.add('  ${d.label} ${(d.score * 100).round()}% ${d.box}');
           }
         } catch (e) {
           registro.add('detector falló: $e');
         }
+      });
+
+      await paso('fotos de los movimientos (el emulador no saca fotos del video)', () async {
+        if (escena.isEmpty) return;
+        final hoy = DateTime.now();
+        var n = 0;
+        for (final c in store.cameras) {
+          try {
+            final eventos = await findMotion(c, DateTime(hoy.year, hoy.month, hoy.day), hoy);
+            for (final e in eventos) {
+              await FrameCache.instance.save(e.key, Uint8List.fromList(escena));
+              n++;
+            }
+          } catch (_) {}
+        }
+        registro.add('fotos preparadas: $n');
       });
 
       await paso('resumen del día', () async {

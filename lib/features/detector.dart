@@ -101,8 +101,18 @@ class Detector {
   Future<bool>? _loading;
   Future<void> _lock = Future.value();
 
-  /// Por qué no se pudo cargar (para mostrarlo).
+  /// Por qué no se pudo cargar o revisar (para mostrarlo).
   String? error;
+
+  /// Si el proceso aparte falla en este teléfono, se revisa en el principal.
+  bool _inline = false;
+
+  /// Resumen del modelo (para diagnóstico).
+  String describe() {
+    final i = _info;
+    if (i == null) return 'sin modelo';
+    return 'entrada ${i.inW}x${i.inH} ${i.floatInput ? 'decimal' : 'byte'} · salidas ${i.outShapes} ${i.outNames} · ${i.labels.length} etiquetas';
+  }
 
   Future<bool> get ready => _loading ??= _load();
 
@@ -158,7 +168,8 @@ class Detector {
       if (data == null) return null;
       final items = await detectPixels(data.buffer.asUint8List(), w, h);
       return items == null ? null : Finding(items: items, aspect: aspect);
-    } catch (_) {
+    } catch (e) {
+      error = 'foto: $e';
       return null;
     }
   }
@@ -171,10 +182,19 @@ class Detector {
     final done = Completer<List<Detection>?>();
     // Un cuadro a la vez: el modelo no se puede usar desde dos lugares juntos.
     _lock = _lock.then((_) async {
+      if (!_inline) {
+        try {
+          done.complete(await _runJob(job));
+          return;
+        } catch (e) {
+          error = 'aparte: $e';
+          _inline = true;
+        }
+      }
       try {
-        done.complete(await _runJob(job));
-      } catch (e) {
-        error = '$e';
+        done.complete(_infer(job));
+      } catch (e, st) {
+        error = '$e ${st.toString().split('\n').take(4).join(' | ')}';
         done.complete(null);
       }
     });
