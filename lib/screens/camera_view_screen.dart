@@ -94,10 +94,10 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
   String _prefixOf(CameraRef c) => 'evt:${c.device.id}#${c.channel}#';
 
   /// Prende, cambia o apaga el seguimiento de la cámara que se está viendo.
-  void _setFollow(FollowMode mode) {
+  void _setFollow(FollowMode mode, {bool restoreHome = true}) {
     _live?.stop();
     _live = null;
-    _ptzFollower?.dispose();
+    _ptzFollower?.dispose(restore: restoreHome);
     _ptzFollower = null;
     _picker.reset();
     final ptz = _ptz[_index];
@@ -169,7 +169,8 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                   'Seguir moviendo la cámara',
                   ptz == null
                       ? 'Solo en cámaras PTZ (esta no se mueve).'
-                      : 'Gira${ptz.zoom ? ' y hace zoom' : ''} para mantener a la persona al centro.',
+                      : 'Gira${ptz.zoom ? ' y hace zoom' : ''} para mantener a la persona al centro. '
+                          'Al apagarlo vuelve a donde estaba.',
                   enabled: ptz != null,
                 ),
                 option(FollowMode.off, Icons.block_rounded, 'Apagado', 'Sin cajas ni seguimiento.'),
@@ -604,7 +605,7 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                       _scheduleHide();
                       // Si la persona mueve el joystick, manda ella: el seguimiento PTZ se pausa.
                       if (_follow == FollowMode.ptz) {
-                        _setFollow(FollowMode.boxes);
+                        _setFollow(FollowMode.boxes, restoreHome: false);
                         _snack('Seguimiento con PTZ en pausa (usaste el joystick).');
                       }
                     },

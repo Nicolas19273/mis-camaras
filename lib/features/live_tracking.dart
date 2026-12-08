@@ -84,12 +84,20 @@ class TargetPicker {
 
 /// Mueve una cámara PTZ para mantener a la persona al centro.
 ///
-/// El video llega con algo de retraso, así que no se mueve de forma
-/// continua: da un "pulso" proporcional a cuánto está corrida, se detiene y
-/// espera a ver el resultado antes de corregir de nuevo. Si la persona está
-/// centrada y se ve chica, acerca el zoom; si se pierde un rato, lo devuelve.
+/// Si la cámara sabe "centrar un punto" (Hikvision, posición 3D), se le
+/// manda el centro de la persona en un solo paso y, si se ve chica, el
+/// rectángulo a encuadrar (hace zoom). Probado con el domo DS-2DF8236IX de
+/// Nicolás: centra con precisión en un paso y vuelve exacto a su lugar.
+///
+/// Si no, da "pulsos" de giro proporcionales y espera a ver el resultado
+/// (el video llega con retraso).
+///
+/// Al apagar el seguimiento, o si la persona se pierde un rato, la cámara
+/// vuelve a donde estaba.
 class PtzFollower {
-  PtzFollower(this.support, {this.onCommand, DateTime Function()? clock}) : _now = clock ?? DateTime.now;
+  PtzFollower(this.support, {this.onCommand, DateTime Function()? clock}) : _now = clock ?? DateTime.now {
+    support.driver.savePosition().then((p) => _home = p);
+  }
 
   final PtzSupport support;
 
@@ -101,23 +109,49 @@ class PtzFollower {
   DateTime? _lastSeen;
   Timer? _stopTimer;
   int _zoomInMs = 0;
+  int _framings = 0;
+  bool _moved = false;
   bool _disposed = false;
+  Object? _home;
 
-  static const deadZone = 0.10;
+  static const deadZone = 0.12;
 
   /// Espera después de cada pulso para ver el resultado (retraso del video).
   static const settle = Duration(milliseconds: 900);
 
+  /// Cuánto se espera sin ver a la persona antes de volver a la posición inicial.
+  static const lostReturn = Duration(seconds: 8);
+
+  /// Rectángulo para que una persona de alto [h] quede ocupando ~45% de la
+  /// imagen, centrado en ([cx], [cy]) y sin salirse del cuadro.
+  static (double, double, double, double) frameFor(double cx, double cy, double h) {
+    final size = (h / 0.45).clamp(0.12, 1.0);
+    var l = cx - size / 2, t = cy - size / 2;
+    l = l.clamp(0.0, 1.0 - size);
+    t = t.clamp(0.0, 1.0 - size);
+    return (l, t, l + size, t + size);
+  }
+
   void update(TrackedBox? target) {
     if (_disposed) return;
     final now = _now();
+    final d = support.driver;
     if (target == null) {
-      // Se perdió: tras unos segundos, deshace el zoom que se haya dado.
       final seen = _lastSeen;
-      if (seen != null && now.difference(seen) > const Duration(seconds: 5) && _zoomInMs > 0 && now.isAfter(_busyUntil)) {
+      if (seen == null || now.isBefore(_busyUntil) || now.difference(seen) < lostReturn) return;
+      final home = _home;
+      if (_moved && home != null) {
+        // Se perdió: vuelve a su lugar de vigilancia.
+        d.restorePosition(home);
+        _moved = false;
+        _framings = 0;
+        _zoomInMs = 0;
+        onCommand?.call('volver', 0, 0, 0, 0);
+        _busyUntil = now.add(const Duration(milliseconds: 2500));
+      } else if (_zoomInMs > 0) {
         final ms = min(_zoomInMs, 3000);
         _zoomInMs = 0;
-        support.driver.zoom(-1);
+        d.zoom(-1);
         _pulse(ms);
         onCommand?.call('alejar', 0, 0, -1, ms);
         _busyUntil = now.add(Duration(milliseconds: ms) + settle);
@@ -126,31 +160,58 @@ class PtzFollower {
     }
     _lastSeen = now;
     if (now.isBefore(_busyUntil)) return;
-    final ex = target.box.cx - 0.5;
-    final ey = target.box.cy - 0.5;
-    if (support.panTilt && (ex.abs() > deadZone || ey.abs() > deadZone)) {
+    final b = target.box;
+    final ex = b.cx - 0.5;
+    final ey = b.cy - 0.5;
+    final off = ex.abs() > deadZone || ey.abs() > deadZone;
+
+    if (d.canCenter) {
+      final small = support.zoom && b.h < 0.22 && _framings < 4;
+      if (small) {
+        d.centerOn(b.cx, b.cy, frame: frameFor(b.cx, b.cy, b.h));
+        _framings++;
+        _moved = true;
+        onCommand?.call('encuadrar', ex, -ey, 1, 0);
+        _busyUntil = now.add(const Duration(milliseconds: 2500));
+      } else if (off) {
+        d.centerOn(b.cx, b.cy);
+        _moved = true;
+        onCommand?.call('centrar', ex, -ey, 0, 0);
+        _busyUntil = now.add(const Duration(milliseconds: 1800));
+      } else if (support.zoom && b.h > 0.8) {
+        d.zoom(-1);
+        _pulse(350);
+        onCommand?.call('alejar', 0, 0, -1, 350);
+        _busyUntil = now.add(const Duration(milliseconds: 350) + settle);
+      }
+      return;
+    }
+
+    if (support.panTilt && off) {
       final pan = ex.abs() > deadZone ? (ex * 1.4).clamp(-0.7, 0.7) : 0.0;
       // En la imagen, más abajo es "y" mayor; en la cámara, tilt positivo es arriba.
       final tilt = ey.abs() > deadZone ? (-ey * 1.4).clamp(-0.7, 0.7) : 0.0;
       final ms = (180 + 500 * max(ex.abs(), ey.abs())).round();
-      support.driver.move(pan, tilt);
+      d.move(pan, tilt);
       _pulse(ms);
+      _moved = true;
       onCommand?.call('girar', pan, tilt, 0, ms);
       _busyUntil = now.add(Duration(milliseconds: ms) + settle);
       return;
     }
     if (!support.zoom) return;
-    final h = target.box.h;
+    final h = b.h;
     if (h < 0.28 && _zoomInMs < 6000) {
       const ms = 350;
-      support.driver.zoom(1);
+      d.zoom(1);
       _pulse(ms);
       _zoomInMs += ms;
+      _moved = true;
       onCommand?.call('acercar', 0, 0, 1, ms);
       _busyUntil = now.add(const Duration(milliseconds: ms) + settle);
     } else if (h > 0.75) {
       const ms = 350;
-      support.driver.zoom(-1);
+      d.zoom(-1);
       _pulse(ms);
       _zoomInMs = max(0, _zoomInMs - ms);
       onCommand?.call('alejar', 0, 0, -1, ms);
@@ -163,12 +224,17 @@ class PtzFollower {
     _stopTimer = Timer(Duration(milliseconds: ms), () => support.driver.stop());
   }
 
-  /// Detiene la cámara (al salir, cambiar de cámara o apagar el seguimiento).
-  void dispose() {
+  /// Detiene la cámara y la devuelve a donde estaba (al salir, cambiar de
+  /// cámara o apagar el seguimiento).
+  /// Con [restore] en false se queda donde está (por ejemplo, si la persona
+  /// tomó el joystick).
+  void dispose({bool restore = true}) {
     if (_disposed) return;
     _disposed = true;
     _stopTimer?.cancel();
     support.driver.stop();
+    final home = _home;
+    if (restore && _moved && home != null) support.driver.restorePosition(home);
   }
 }
 

@@ -39,6 +39,20 @@ abstract class PtzDriver {
   /// Detiene todo movimiento.
   void stop();
 
+  /// La cámara sabe centrar un punto o encuadrar un rectángulo de la imagen
+  /// en un solo paso (Hikvision "posición 3D"). Mucho más preciso que girar a pulsos.
+  bool get canCenter => false;
+
+  /// Centra en la cámara el punto ([x], [y]) de la imagen (0 a 1, y hacia
+  /// abajo). Con [frame] (l, t, r, b) encuadra ese rectángulo (hace zoom).
+  void centerOn(double x, double y, {(double, double, double, double)? frame}) {}
+
+  /// Posición actual (para volver a ella al terminar). null si no se puede.
+  Future<Object?> savePosition() async => null;
+
+  /// Vuelve a una posición guardada con [savePosition].
+  void restorePosition(Object position) {}
+
   @protected
   void enqueue(Future<void> Function() command) {
     _queue = _queue.then((_) => command()).catchError((Object e) {
@@ -101,7 +115,11 @@ Future<PtzSupport?> detectHikvisionPtz(Device device, int channel) async {
     if (caps == null) continue;
     final checked = await _checkModel(device, channel, caps);
     if (checked == null) break;
-    return PtzSupport(panTilt: checked.panTilt, zoom: checked.zoom, driver: HikvisionPtz(http, base));
+    return PtzSupport(
+      panTilt: checked.panTilt,
+      zoom: checked.zoom,
+      driver: HikvisionPtz(http, base, position3D: res.body.contains('<isSupportPosition3D>true')),
+    );
   }
   http.close();
   return null;
@@ -148,10 +166,58 @@ PtzCaps? parseHikvisionPtzCaps(String body) {
 
 /// Movimiento continuo: pan, tilt y zoom de -100 a 100. Todo en 0 = detener.
 class HikvisionPtz extends PtzDriver {
-  HikvisionPtz(this._http, this._base);
+  HikvisionPtz(this._http, this._base, {this.position3D = false});
 
   final CameraHttp _http;
   final String _base;
+
+  /// Soporta "posición 3D" (centrar/encuadrar con un toque).
+  final bool position3D;
+
+  @override
+  bool get canCenter => position3D;
+
+  @override
+  void centerOn(double x, double y, {(double, double, double, double)? frame}) {
+    // Coordenadas 0..255 con el origen abajo a la izquierda. Un punto (inicio =
+    // fin) solo centra; un rectángulo dibujado de izquierda a derecha encuadra.
+    int px(double v) => (v.clamp(0.0, 1.0) * 255).round();
+    int py(double v) => 255 - px(v);
+    final f = frame ?? (x, y, x, y);
+    final xml = '<position3D><StartPoint><positionX>${px(f.$1)}</positionX><positionY>${py(f.$2)}</positionY></StartPoint>'
+        '<EndPoint><positionX>${px(f.$3)}</positionX><positionY>${py(f.$4)}</positionY></EndPoint></position3D>';
+    _last = (pan: 0, tilt: 0, zoom: 0);
+    enqueue(() async {
+      final res = await _http.put('$_base/position3D', xml);
+      if (res.statusCode != 200) throw Exception('La cámara respondió ${res.statusCode}');
+    });
+  }
+
+  @override
+  Future<Object?> savePosition() async {
+    try {
+      final res = await _http.get('$_base/status');
+      if (res.statusCode != 200) return null;
+      int? tag(String t) => int.tryParse(RegExp('<$t>(-?\\d+)</$t>').firstMatch(res.body)?.group(1) ?? '');
+      final el = tag('elevation'), az = tag('azimuth'), z = tag('absoluteZoom');
+      if (el == null || az == null || z == null) return null;
+      return (el: el, az: az, zoom: z);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void restorePosition(Object position) {
+    if (position is! ({int el, int az, int zoom})) return;
+    final xml = '<PTZData><AbsoluteHigh><elevation>${position.el}</elevation><azimuth>${position.az}</azimuth>'
+        '<absoluteZoom>${position.zoom}</absoluteZoom></AbsoluteHigh></PTZData>';
+    _last = (pan: 0, tilt: 0, zoom: 0);
+    enqueue(() async {
+      final res = await _http.put('$_base/absolute', xml);
+      if (res.statusCode != 200) throw Exception('La cámara respondió ${res.statusCode}');
+    });
+  }
   ({int pan, int tilt, int zoom}) _last = (pan: 0, tilt: 0, zoom: 0);
 
   @override

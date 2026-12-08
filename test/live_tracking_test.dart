@@ -19,6 +19,22 @@ class _FakeDriver extends PtzDriver {
   void stop() => calls.add('stop');
 }
 
+/// Cámara que sabe centrar/encuadrar en un paso (como el domo Hikvision).
+class _Fake3D extends _FakeDriver {
+  @override
+  bool get canCenter => true;
+
+  @override
+  void centerOn(double x, double y, {(double, double, double, double)? frame}) =>
+      calls.add(frame == null ? 'centrar ${x.toStringAsFixed(2)} ${y.toStringAsFixed(2)}' : 'encuadrar');
+
+  @override
+  Future<Object?> savePosition() async => 'casa';
+
+  @override
+  void restorePosition(Object position) => calls.add('volver $position');
+}
+
 TrackedBox _person(int id, Box b, {double score = 0.8, bool moved = true, int seen = 2}) =>
     TrackedBox(id, DetKind.person, 'Persona', b, score)
       ..hasMoved = moved
@@ -121,6 +137,48 @@ void main() {
       f.update(_person(1, const Box(0.4, 0.2, 0.6, 0.7)));
       expect(d.calls, isEmpty);
       f.dispose();
+    });
+
+    test('con posición 3D: centra en un paso, encuadra si es chica y vuelve a su lugar', () async {
+      final d = _Fake3D();
+      var now = DateTime(2026, 12, 8, 13);
+      final f = PtzFollower(PtzSupport(panTilt: true, zoom: true, driver: d), clock: () => now);
+      await Future<void>.delayed(Duration.zero); // guarda la posición inicial
+      // Persona grande a la derecha: solo centrar.
+      f.update(_person(1, const Box(0.70, 0.2, 0.86, 0.8)));
+      expect(d.calls.single, 'centrar 0.78 0.50');
+      // Recién movida: espera.
+      now = now.add(const Duration(milliseconds: 500));
+      f.update(_person(1, const Box(0.45, 0.2, 0.6, 0.8)));
+      expect(d.calls.length, 1);
+      // Persona lejos (chica): encuadra con zoom.
+      now = now.add(const Duration(seconds: 3));
+      f.update(_person(1, const Box(0.48, 0.45, 0.52, 0.55)));
+      expect(d.calls.last, 'encuadrar');
+      // Se pierde por más de 8 s: vuelve a donde estaba.
+      now = now.add(const Duration(seconds: 3));
+      f.update(null);
+      expect(d.calls.last, 'encuadrar');
+      now = now.add(const Duration(seconds: 9));
+      f.update(null);
+      expect(d.calls.last, 'volver casa');
+      f.dispose();
+    });
+
+    test('al apagar el seguimiento vuelve a su lugar', () async {
+      final d = _Fake3D();
+      final f = PtzFollower(PtzSupport(panTilt: true, zoom: true, driver: d));
+      await Future<void>.delayed(Duration.zero);
+      f.update(_person(1, const Box(0.1, 0.2, 0.26, 0.8)));
+      f.dispose();
+      expect(d.calls, ['centrar 0.18 0.50', 'stop', 'volver casa']);
+    });
+
+    test('rectángulo para encuadrar: persona al 45% y dentro del cuadro', () {
+      final r = PtzFollower.frameFor(0.95, 0.5, 0.09);
+      expect(r.$4 - r.$2, closeTo(0.2, 1e-9));
+      expect(r.$3, lessThanOrEqualTo(1.0));
+      expect(r.$1, closeTo(0.8, 1e-9));
     });
 
     test('cámara solo con zoom: no intenta girar', () {
