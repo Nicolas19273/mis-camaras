@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION_BASE: '1.0'
+  VERSION_BASE: '1.1'
 
 jobs:
   apk:
@@ -88,12 +88,16 @@ jobs:
           cp -r lib test app/
           cd app
           flutter pub add media_kit media_kit_video media_kit_libs_video \
-            shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0"
+            shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0" \
+            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4"
 
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$MANIFEST"
           sed -i 's|android:label="mis_camaras"|android:label="CamPro Installer"|' "$MANIFEST"
+          # Micrófono (comandos de voz) y acceso al reconocedor de voz de Android.
+          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' "$MANIFEST"
+          sed -i 's|</manifest>|    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService"/>\n        </intent>\n    </queries>\n</manifest>|' "$MANIFEST"
           # Permite hablar por HTTP con las cámaras de la red local (PTZ y configuración).
           sed -i 's|<application|<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true"|' "$MANIFEST"
           grep -n "permission\|android:label\|Cleartext" "$MANIFEST"
@@ -114,6 +118,9 @@ jobs:
           echo "MainActivity: $MAIN_ACTIVITY"
           head -n1 "$MAIN_ACTIVITY"
           cp ../branding/android/MainActivity.kt "$MAIN_ACTIVITY"
+
+          # Reglas para achicar la app sin romper el lector de texto (ML Kit).
+          cp ../branding/android/proguard-rules.pro android/app/proguard-rules.pro
 
           # Ícono propio de la app.
           rm -rf android/app/src/main/res/mipmap-anydpi-v26

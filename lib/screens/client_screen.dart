@@ -10,8 +10,11 @@ import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
 import '../widgets/text_prompt.dart';
-import '../guide/guide_art.dart';
 import '../guide/guide_home_screen.dart';
+import '../widgets/ui_kit.dart';
+import '../features/day_summary_screen.dart';
+import '../features/plates_screen.dart';
+import '../features/voice_command.dart';
 import 'device_form_screen.dart';
 import 'discovery_screen.dart';
 import 'health_screen.dart';
@@ -165,17 +168,25 @@ class ClientScreen extends StatelessWidget {
 
         final tools = <_Tool>[
           _Tool(Icons.wifi_find, 'Buscar cámaras', 'En la red WiFi actual',
-              () => _push(context, DiscoveryScreen(store: store))),
+              () => _push(context, DiscoveryScreen(store: store)), color: const Color(0xFF4C9AFF)),
           _Tool(Icons.add_circle_outline, 'Agregar equipo', 'Por IP, a mano',
-              () => _push(context, DeviceFormScreen(store: store))),
+              () => _push(context, DeviceFormScreen(store: store)), color: AppColors.live),
           _Tool(Icons.health_and_safety_outlined, 'Chequeo general', 'Hora, discos, grabación',
-              () => _push(context, HealthScreen(store: store))),
+              () => _push(context, HealthScreen(store: store)), color: const Color(0xFF22D3EE)),
           _Tool(Icons.fiber_manual_record, 'Grabación', 'Dejar grabando', () => _recording(context),
               color: AppColors.danger),
           if (canRepair)
             _Tool(Icons.build_circle_outlined, 'Reparar canal', 'Cámara que no se ve en el NVR',
-                () => _push(context, NvrRepairScreen(store: store))),
-          _Tool(Icons.videocam_outlined, 'Ver en vivo', 'Mosaico de cámaras', () => onGoTo(0)),
+                () => _push(context, NvrRepairScreen(store: store)), color: AppColors.connecting),
+        ];
+        final watch = <_Tool>[
+          _Tool(Icons.view_timeline_outlined, 'Resumen del día', 'Cada movimiento grabado, en fotos',
+              () => _push(context, DaySummaryScreen(store: store)), color: const Color(0xFF9B8CFF)),
+          _Tool(Icons.directions_car_filled_outlined, 'Patentes', 'Las que leyeron las cámaras',
+              () => _push(context, PlatesScreen(store: store)), color: const Color(0xFFFFB020)),
+          _Tool(Icons.mic_none_rounded, 'Comandos de voz', 'Di "muéstrame la entrada"',
+              () => showVoiceCommand(context, store, onGoTo: onGoTo), color: const Color(0xFFFF5C7A)),
+          _Tool(Icons.videocam_outlined, 'Ver en vivo', 'Mosaico de cámaras', () => onGoTo(0), color: AppColors.live),
         ];
 
         return Scaffold(
@@ -201,23 +212,30 @@ class ClientScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
               // --- Estado -------------------------------------------------------
-              Row(
-                children: [
-                  _Stat(value: '${devices.length}', label: devices.length == 1 ? 'equipo' : 'equipos'),
-                  const SizedBox(width: 8),
-                  _Stat(value: '$cams', label: cams == 1 ? 'cámara' : 'cámaras'),
-                  const SizedBox(width: 8),
-                  _Stat(
-                    value: '$recording',
-                    label: 'grabando',
-                    color: recording > 0 ? AppColors.danger : null,
-                    dot: recording > 0,
+              FadeSlideIn(
+                child: GlowCard(
+                  color: profileColor(p),
+                  strong: true,
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Row(
+                    children: [
+                      _Stat(value: devices.length, label: devices.length == 1 ? 'equipo' : 'equipos', icon: Icons.dns_outlined),
+                      _StatDivider(),
+                      _Stat(value: cams, label: cams == 1 ? 'cámara' : 'cámaras', icon: Icons.videocam_outlined),
+                      _StatDivider(),
+                      _Stat(
+                        value: recording,
+                        label: 'grabando',
+                        icon: Icons.fiber_manual_record,
+                        color: recording > 0 ? AppColors.danger : null,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
               if (devices.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _InfoLine(
+                const SizedBox(height: 10),
+                FadeSlideIn(delay: 80, child: _InfoLine(
                   icon: standby == 0 ? Icons.wifi : Icons.wifi_off,
                   color: standby == 0 ? AppColors.live : AppColors.connecting,
                   text: standby == 0
@@ -225,7 +243,7 @@ class ClientScreen extends StatelessWidget {
                       : here == 0
                           ? 'Estás en otra red: los equipos de este cliente están en espera'
                           : '$here en esta red · $standby en espera (otra red)',
-                ),
+                )),
               ],
               if (devices.isEmpty) ...[
                 const SizedBox(height: 16),
@@ -235,21 +253,13 @@ class ClientScreen extends StatelessWidget {
                 ),
               ],
 
-              // --- Guía paso a paso ------------------------------------------------
-              const SizedBox(height: 16),
-              _GuideBanner(onTap: () => _push(context, GuideHomeScreen(store: store))),
+              // --- Vigilar (funciones nuevas) -------------------------------------
+              const _Section('Vigilar'),
+              _ToolGrid(tools: watch, start: 120, badges: const {'Resumen del día': 'Nuevo', 'Patentes': 'Nuevo', 'Comandos de voz': 'Nuevo'}),
 
               // --- Herramientas -----------------------------------------------------
               const _Section('Herramientas'),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.25,
-                children: [for (final t in tools) _ToolTile(tool: t)],
-              ),
+              _ToolGrid(tools: tools, start: 260),
 
               // --- Organizar --------------------------------------------------------
               if (devices.isNotEmpty) ...[
@@ -362,6 +372,16 @@ class ClientScreen extends StatelessWidget {
                     onTap: () => _push(context, SettingsScreen(store: store, updates: updates)),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: const Text('Guía de configuración'),
+                    subtitle: const Text(
+                      'Paso a paso para dejarlas en Hik-Connect, DMSS y otras',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _push(context, GuideHomeScreen(store: store)),
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.people_alt_outlined),
                     title: const Text('Cambiar de cliente'),
                     trailing: const Icon(Icons.chevron_right),
@@ -402,94 +422,70 @@ class _Tool {
   final Color? color;
 }
 
-class _ToolTile extends StatelessWidget {
-  const _ToolTile({required this.tool});
+/// Cuadrícula de herramientas con el diseño nuevo (entran una tras otra).
+class _ToolGrid extends StatelessWidget {
+  const _ToolGrid({required this.tools, this.start = 0, this.badges = const {}});
 
-  final _Tool tool;
+  final List<_Tool> tools;
+  final int start;
+  final Map<String, String> badges;
 
   @override
   Widget build(BuildContext context) {
-    final color = tool.color ?? Theme.of(context).colorScheme.primary;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: tool.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(tool.icon, color: color, size: 21),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                tool.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                tool.subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-            ],
+    final accent = Theme.of(context).colorScheme.primary;
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.12,
+      children: [
+        for (var i = 0; i < tools.length; i++)
+          FadeSlideIn(
+            delay: start + i * 60,
+            child: ActionTile(
+              icon: tools[i].icon,
+              title: tools[i].title,
+              subtitle: tools[i].subtitle,
+              color: tools[i].color ?? accent,
+              onTap: tools[i].onTap,
+              badge: badges[tools[i].title],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.color, this.dot = false});
+  const _Stat({required this.value, required this.label, required this.icon, this.color});
 
-  final String value;
+  final int value;
   final String label;
+  final IconData icon;
   final Color? color;
-  final bool dot;
 
   @override
   Widget build(BuildContext context) {
+    final c = color ?? AppColors.text;
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (dot) ...[
-                  Icon(Icons.fiber_manual_record, size: 12, color: color),
-                  const SizedBox(width: 4),
-                ],
-                Text(
-                  value,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color ?? AppColors.text),
-                ),
-              ],
-            ),
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-          ],
-        ),
+      child: Column(
+        children: [
+          Icon(icon, size: 16, color: color ?? AppColors.textMuted),
+          const SizedBox(height: 4),
+          AnimatedCount(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: c, height: 1.1)),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        ],
       ),
     );
   }
+}
+
+class _StatDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 48, color: AppColors.border.withValues(alpha: 0.8));
 }
 
 class _InfoLine extends StatelessWidget {
@@ -524,20 +520,7 @@ class _Section extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 12,
-          letterSpacing: 1.1,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textMuted,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SectionTitle(title);
 }
 
 class _Card extends StatelessWidget {
@@ -547,16 +530,18 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
+      child: Material(color: Colors.transparent, child: Column(children: children)),
     );
   }
 }
 
-/// Cliente nuevo, sin equipos: lo primero es buscarlos.
 class _EmptyClient extends StatelessWidget {
   const _EmptyClient({required this.onDiscover, required this.onAdd});
 
@@ -606,54 +591,6 @@ class _EmptyClient extends StatelessWidget {
             label: const Text('Agregar manualmente'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Acceso destacado a la guía paso a paso.
-class _GuideBanner extends StatelessWidget {
-  const _GuideBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [accent.withValues(alpha: 0.20), Colors.transparent]),
-            border: Border.all(color: accent.withValues(alpha: 0.35)),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            children: [
-              SizedBox(width: 78, child: PulseIcon(icon: Icons.menu_book_rounded, color: accent, size: 78)),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Guía paso a paso', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                    SizedBox(height: 2),
-                    Text(
-                      'Hikvision, Dahua y más: desde cero hasta verlas en la app de su marca.',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.3),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: accent),
-            ],
-          ),
-        ),
       ),
     );
   }

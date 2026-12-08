@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 
 import '../brands/brand_adapter.dart';
+import '../features/photo_hd_screen.dart';
 import '../brands/brands.dart';
 import '../models/device.dart';
 import '../ptz/ptz.dart';
@@ -94,6 +95,15 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
     } finally {
       _savingPhoto = false;
     }
+  }
+
+  /// Foto en máxima resolución, con zoom, lupa y lectura de patentes.
+  Future<void> _openHdPhoto() async {
+    final fallback = await _videoKeys[_index]?.currentState?.snapshot();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PhotoHdScreen(store: widget.store, camera: widget.cameras[_index], fallback: fallback),
+    ));
   }
 
   /// Menú del distintivo PTZ: permite marcar la cámara como fija.
@@ -364,6 +374,11 @@ class _CameraViewScreenState extends State<CameraViewScreen> {
                         _ControlButton(
                           icon: Icons.photo_camera_outlined,
                           onTap: () => _touch(_takePhoto),
+                        ),
+                        const SizedBox(width: 8),
+                        _ControlButton(
+                          icon: Icons.hd_outlined,
+                          onTap: () => _touch(_openHdPhoto),
                         ),
                         const SizedBox(width: 8),
                         Text(

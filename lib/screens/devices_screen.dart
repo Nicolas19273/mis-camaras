@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models/device.dart';
 import '../recording/recording_api.dart';
@@ -10,6 +9,7 @@ import '../widgets/client_ui.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/network_sheet.dart';
 import '../widgets/rec_status.dart';
+import '../widgets/ui_kit.dart';
 import 'device_form_screen.dart';
 import 'device_tools_screen.dart';
 import 'discovery_screen.dart';
@@ -252,27 +252,21 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
       padding: const EdgeInsets.only(bottom: 8),
       child: Opacity(
         opacity: here && (dup == null || (dup.device.isRecorder && dup.device.host != d.host)) ? 1 : 0.55,
-        child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            _openFicha(context, d);
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 2, 12),
-            child: Row(
+        child: GlowCard(
+          color: brandColor(d.brand),
+          radius: 18,
+          onTap: () => _openFicha(context, d),
+          padding: const EdgeInsets.fromLTRB(14, 12, 2, 12),
+          child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                BrandBadge(brand: d.brand, size: 40),
+                IconTile(icon: d.isRecorder ? Icons.dns_rounded : Icons.videocam_rounded, color: brandColor(d.brand), size: 44),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                       const SizedBox(height: 3),
                       Text(
                         '${d.brand.label} · $channels\n${d.host}${tags.isEmpty ? '' : ' · ${tags.join(' · ')}'}',
@@ -290,9 +284,7 @@ class _DevicesScreenState extends State<DevicesScreen> with SingleTickerProvider
                 _deviceMenu(context, d),
               ],
             ),
-          ),
         ),
-      ),
       ),
     );
   }

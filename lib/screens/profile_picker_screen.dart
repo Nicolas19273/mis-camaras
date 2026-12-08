@@ -5,6 +5,7 @@ import '../services/app_store.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
 import '../widgets/client_ui.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/update_sheet.dart';
 import '../guide/guide_home_screen.dart';
 import 'live_screen.dart' show UpdateBanner;
@@ -213,12 +214,15 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
                       itemCount: list.length,
                       itemBuilder: (context, i) {
                         final p = list[i];
-                        return _ClientCard(
-                          profile: p,
-                          counts: _counts(p),
-                          empty: store.devicesOf(p.id).isEmpty,
-                          onTap: () => _open(p),
-                          onMenu: () => _menu(p),
+                        return FadeSlideIn(
+                          delay: 120 + (i < 8 ? i : 8) * 60,
+                          child: _ClientCard(
+                            profile: p,
+                            counts: _counts(p),
+                            empty: store.devicesOf(p.id).isEmpty,
+                            onTap: () => _open(p),
+                            onMenu: () => _menu(p),
+                          ),
                         );
                       },
                     ),
@@ -326,17 +330,13 @@ class _ClientCard extends StatelessWidget {
     final color = profileColor(p);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onMenu,
-          child: Container(
-            decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 4))),
-            padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
-            child: Row(
+      child: GlowCard(
+        color: color,
+        strong: true,
+        onTap: onTap,
+        onLongPress: onMenu,
+        padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
+        child: Row(
               children: [
                 ClientAvatar(profile: p, size: 50),
                 const SizedBox(width: 14),
@@ -413,8 +413,6 @@ class _ClientCard extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
       ),
     );
   }

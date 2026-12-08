@@ -4,6 +4,7 @@ import '../config.dart';
 import '../services/app_store.dart';
 import '../services/update_service.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/network_sheet.dart';
 import '../widgets/update_sheet.dart';
 import 'health_screen.dart';
@@ -62,6 +63,16 @@ class SettingsScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
+              FadeSlideIn(child: PulseIcon(icon: Icons.tune_rounded, color: accent, size: 120)),
+              FadeSlideIn(
+                delay: 60,
+                child: Center(
+                  child: Text(
+                    'CamPro Installer · ${AppConfig.versionName}',
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ),
+              ),
               // --- Actualizaciones ---------------------------------------------
               const SectionLabel('Actualizaciones'),
               _Group(
@@ -249,13 +260,19 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
+    return FadeSlideIn(
+      delay: 80,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(color: Colors.transparent, child: Column(children: children)),
+        ),
       ),
     );
   }

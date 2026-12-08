@@ -22,6 +22,8 @@ import '../widgets/network_sheet.dart';
 import '../widgets/first_time_hint.dart';
 import '../widgets/paged_grid.dart';
 import '../widgets/text_prompt.dart';
+import '../widgets/ui_kit.dart';
+import '../features/voice_command.dart';
 import '../widgets/update_sheet.dart';
 import 'camera_view_screen.dart';
 import 'device_form_screen.dart';
@@ -284,6 +286,11 @@ class _LiveScreenState extends State<LiveScreen> {
             title: _Header(store: store, registry: _registry, total: allCount, cameras: store.cameras),
             actions: [
               if (cameras.isNotEmpty) ...[
+                IconButton(
+                  tooltip: 'Comandos de voz',
+                  icon: const Icon(Icons.mic_none_rounded),
+                  onPressed: () => showVoiceCommand(context, store, onOpenCamera: _openCamera),
+                ),
                 IconButton(
                   tooltip: 'Reconectar todas',
                   icon: const Icon(Icons.refresh),
@@ -671,43 +678,14 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Icon(Icons.videocam_outlined, size: 40, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Este cliente aún no tiene cámaras',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Conéctate a su WiFi y búscalas, o agrégalas a mano.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onDiscover,
-              icon: const Icon(Icons.wifi_find),
-              label: const Text('Buscar en esta red'),
-            ),
-            const SizedBox(height: 10),
-            TextButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add),
-              label: const Text('Agregar a mano'),
-            ),
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.videocam_rounded,
+          title: 'Este cliente aún no tiene cámaras',
+          text: 'Conéctate a su WiFi y búscalas, o agrégalas a mano.',
+          actions: [
+            FilledButton.icon(onPressed: onDiscover, icon: const Icon(Icons.wifi_find), label: const Text('Buscar en esta red')),
+            TextButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Agregar a mano')),
           ],
         ),
       ),
@@ -715,7 +693,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// Todos los equipos son de otra red: se explica y se ofrece verlos igual.
 class _StandbyState extends StatelessWidget {
   const _StandbyState({required this.store});
 

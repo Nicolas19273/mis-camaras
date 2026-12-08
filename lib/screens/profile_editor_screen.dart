@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/plates.dart';
 import '../models/profile.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
@@ -325,6 +326,7 @@ Future<bool> deleteProfileFlow(BuildContext context, AppStore store, ClientProfi
   // (El controlador no se libera aquí: el diálogo aún se está cerrando.)
   if (ok != true) return false;
   await store.deleteProfile(p.id);
+  await PlateStore.deleteAll(p.id);
   return true;
 }
 

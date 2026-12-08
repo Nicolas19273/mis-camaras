@@ -65,6 +65,20 @@ anterior: si cambiara, no publica. Detalles en `firma/LEEME.md`.
   reparar canal del NVR, llamar y abrir la dirección en el mapa).
 - Los equipos que ya tenías quedan en un primer cliente llamado **Mis cámaras**.
 
+## Funciones nuevas (1.1)
+
+- **Foto HD con lupa**: en pantalla completa, botón *HD*: foto en la máxima resolución de la
+  cámara, zoom de hasta 12× y lupa (mantener presionado). Guardar con fecha/hora, compartir y leer
+  patentes.
+- **Patentes registradas** (pestaña Inicio → *Patentes*): elige las cámaras que miran la entrada y
+  activa el lector. Mientras el cliente está abierto y el teléfono en su red, lee las patentes (ML Kit,
+  sin internet) y las guarda **por cliente**, con foto, horas y nombre si es conocida.
+- **Resumen del día**: cada movimiento que grabó el NVR (Hikvision/Dahua) con su foto, un gráfico de
+  las 24 horas y reproducción de lo grabado (±10/30 s, foto). Si el grabador no marca movimientos,
+  muestra el día hora por hora.
+- **Comandos de voz**: botón del micrófono: "muéstrame la entrada", "foto del patio", "resumen de la
+  bodega", "patentes", "grupo exterior", "mosaico".
+
 ## Guía de configuración
 
 Botón **Guía paso a paso** en la pestaña *Inicio* de cada cliente (y el libro arriba en la
@@ -190,7 +204,7 @@ Si algún día quieres compilarla tú mismo, con Flutter instalado:
 flutter create --org cl.miscamaras --project-name mis_camaras --platforms android,ios app
 rm -rf app/lib app/test && cp -r lib test app/
 cd app
-flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal path_provider qr_flutter
+flutter pub add media_kit media_kit_video media_kit_libs_video shared_preferences flutter_secure_storage http open_filex crypto background_downloader gal path_provider qr_flutter google_mlkit_text_recognition speech_to_text share_plus
 flutter run
 ```
 

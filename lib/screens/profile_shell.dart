@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/plate_reader.dart';
 import '../services/app_store.dart';
 import '../services/network_watcher.dart';
 import '../services/update_service.dart';
@@ -29,6 +30,8 @@ class _ProfileShellState extends State<ProfileShell> {
   void initState() {
     super.initState();
     // Al entrar al cliente se revisa de inmediato en qué red estamos.
+    // El lector de patentes de este cliente (si está activado).
+    PlateReaderService.instance.attach(widget.store);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NetworkWatcher.instance?.refreshNow();
       _maybeAskWifiName();
@@ -64,6 +67,12 @@ class _ProfileShellState extends State<ProfileShell> {
       await NetworkWatcher.requestPermission();
       await NetworkWatcher.instance?.refreshNow();
     }
+  }
+
+  @override
+  void dispose() {
+    PlateReaderService.instance.detach();
+    super.dispose();
   }
 
   void _goTo(int tab) => setState(() => _tab = tab);
