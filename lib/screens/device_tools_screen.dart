@@ -10,6 +10,7 @@ import '../services/nvr_channels.dart';
 import '../theme.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/rec_status.dart';
+import '../widgets/ui_kit.dart';
 import 'channels_screen.dart';
 import 'device_form_screen.dart';
 import 'network_screen.dart';
@@ -261,15 +262,14 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
           children: [
-            Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            FadeSlideIn(
+              child: GlowCard(
+                color: brandColor(device.brand),
+                strong: true,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BrandBadge(brand: device.brand, size: 44),
+                    IconTile(icon: device.isRecorder ? Icons.dns_rounded : Icons.videocam_rounded, color: brandColor(device.brand), size: 48),
                     const SizedBox(width: 14),
                     Expanded(
                       child: _loadingInfo

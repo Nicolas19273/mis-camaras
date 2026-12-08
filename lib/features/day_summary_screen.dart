@@ -43,7 +43,20 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
 
   static String _key(CameraRef c) => '${c.device.id}#${c.channel}';
 
-  List<CameraRef> get _cameras => widget.store.cameras.where((c) => recordingSourceOf(c) != null).toList();
+  /// Cámaras con grabaciones que se pueden buscar desde esta red.
+  List<CameraRef> get _cameras => widget.store.cameras.where((c) {
+        final src = recordingSourceOf(c);
+        return src != null && widget.store.isHere(src.device);
+      }).toList();
+
+  static String _friendly(Object e) {
+    if (e is MotionSearchException) return e.message;
+    final t = e.toString().toLowerCase();
+    if (t.contains('socket') || t.contains('connection') || t.contains('timeout') || t.contains('timed out')) {
+      return 'no respondió (¿apagado o en otra red?)';
+    }
+    return 'no se pudo buscar';
+  }
 
   @override
   void initState() {
@@ -74,7 +87,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
         if (id != _search || !mounted) return;
         setState(() => _events = [..._events, ...found]..sort((a, b) => b.start.compareTo(a.start)));
       } catch (e) {
-        if (id == _search && mounted) setState(() => _errors.add('${cams[i].label}: $e'));
+        if (id == _search && mounted) setState(() => _errors.add('${cams[i].label}: ${_friendly(e)}'));
       }
     }
     if (id != _search || !mounted) return;
@@ -139,7 +152,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                 icon: Icons.view_timeline_outlined,
                 color: _violet,
                 title: 'No hay grabaciones que revisar',
-                text: 'El resumen funciona con grabadores y cámaras Hikvision o Dahua de este cliente que estén en esta red.',
+                text: 'El resumen funciona con grabadores y cámaras Hikvision o Dahua de este cliente, conectado a su misma red.',
               ),
             )
           : CustomScrollView(
