@@ -50,6 +50,9 @@ for fase in ("antes", "ahora"):
         texto.append("  HD atraso real: no se pudo leer el número del cuadro")
     if sd_reales:
         texto.append(f"  SD (detección) atraso real: mediana {statistics.median(sd_reales):.2f} s · máximo {max(sd_reales):.2f} s")
+    cambio = next((m.get("s") for m in datos if m.get("cambio_a_sd")), None)
+    if cambio:
+        texto.append(f"  la app pasó sola a SD en el segundo {cambio} (la HD se atrasaba seguido)")
     texto.append(
         f"  saltos {ultimo.get('saltos')} · reconexiones {ultimo.get('reconexiones')} · "
         f"perdidos {ultimo.get('perdidos')} · audio {ultimo.get('audio')}"
@@ -87,7 +90,7 @@ try:
             ax.plot(*zip(*puntos), color=color, marker="o", markersize=3, linewidth=1.6,
                     label="Antes (1.1.49)" if fase == "antes" else "Ahora")
     ax.set_xlabel("Segundos mirando la 4.ª cámara (con seguimiento)")
-    ax.set_ylabel("Atraso real de la imagen HD (s)")
+    ax.set_ylabel("Atraso real de la imagen en pantalla (s)")
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     ax.legend()

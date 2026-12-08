@@ -16,6 +16,9 @@ on:
       codec:
         description: Codec del video principal simulado (h264 o hevc; el emulador no muestra hevc)
         default: 'h264'
+      trabas:
+        description: 'WiFi que se traba: "cada duración" en segundos ("0 0" = sin trabas)'
+        default: '20 3'
   push:
     branches: ['atraso**']
 
@@ -141,11 +144,12 @@ jobs:
           python3 capturas/calibrar_atraso.py inicio.json
           cat inicio.json
           nohup python3 capturas/reloj.py 8091 inicio.json > reloj.log 2>&1 &
+          nohup python3 capturas/proxy_trabas.py 8555 8554 ${{ github.event.inputs.trabas || '20 3' }} > proxy.log 2>&1 &
           nohup python3 capturas/isapi_simulado.py 8080 > isapi.log 2>&1 &
           sleep 2
           curl -s http://127.0.0.1:8091/inicio && echo
           ffprobe -v error -rtsp_transport tcp -show_entries stream=codec_name,width,height \
-            "rtsp://127.0.0.1:8554/Streaming/Channels/401" && echo "Cámara simulada OK"
+            "rtsp://127.0.0.1:8555/Streaming/Channels/401" && echo "Cámara simulada OK (por el intermediario)"
 
       - name: Activar KVM (emulador rápido)
         run: |

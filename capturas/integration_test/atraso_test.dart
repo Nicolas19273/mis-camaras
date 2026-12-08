@@ -137,7 +137,8 @@ void main() {
       name: 'Simulada',
       brand: Brand.hikvision,
       host: anfitrion,
-      rtspPort: 8554,
+      // 8555 = pasa por el intermediario que imita un WiFi que se traba.
+      rtspPort: int.tryParse(const String.fromEnvironment('PUERTO')) ?? 8555,
       httpPort: 8080,
       password: 'demo',
       channels: 4,
@@ -183,11 +184,18 @@ void main() {
       while (DateTime.now().difference(inicio).inSeconds < segundos) {
         await espera(1000);
         segundo++;
+        // Lo que se ve en pantalla: la 4.ª cámara (HD, o SD si la app cambió sola a SD).
         final vivos = tester.stateList<LiveVideoState>(find.byType(LiveVideo)).toList();
-        final hd = [for (final v in vivos) if (v.guard.name == 'HD') v.guard];
+        final enPantalla = [
+          for (final v in vivos)
+            if (v.widget.url.endsWith('/401')) v.guard,
+          for (final v in vivos)
+            if (v.widget.url.endsWith('/402')) v.guard,
+        ];
         final sd = [for (final g in LagGuard.all) if (g.name == 'SD (detección)') g];
         final fila = <String, Object?>{'tipo': 'medida', 'fase': fase, 's': segundo};
-        for (final (nombre, lista) in [('hd', hd), ('sd', sd)]) {
+        if (enPantalla.isNotEmpty && enPantalla.first.name != 'HD') fila['cambio_a_sd'] = true;
+        for (final (nombre, lista) in [('hd', enPantalla), ('sd', sd)]) {
           if (lista.isEmpty) continue;
           final g = lista.first;
           fila[nombre] = g.toJson();
