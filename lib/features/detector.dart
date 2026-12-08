@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
@@ -187,6 +188,8 @@ class Detector {
     if (info == null || _interp == null) return null;
     final job = _Job(info, px, width, height, stride ?? width * 4, bgra);
     final done = Completer<List<Detection>?>();
+    final t0 = DateTime.now();
+    if (kDebugMode) debugPrint('[detector] en fila ${width}x$height');
     // Un cuadro a la vez: el modelo no se puede usar desde dos lugares juntos.
     _lock = _lock.then((_) async {
       if (!_inline) {
@@ -205,6 +208,9 @@ class Detector {
         done.complete(null);
       }
     });
+    if (kDebugMode) {
+      done.future.then((r) => debugPrint('[detector] ${r?.length ?? 'error'} en ${DateTime.now().difference(t0).inMilliseconds} ms'));
+    }
     return done.future;
   }
 }

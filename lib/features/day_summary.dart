@@ -254,7 +254,11 @@ class EventThumbs {
       if (priority && pending != null && _queue.remove(pending)) _queue.insert(0, pending);
       return running;
     }
-    final f = _analyze(e, priority).whenComplete(() => _inflight.remove(e.key));
+    final t0 = DateTime.now();
+    final f = _analyze(e, priority).whenComplete(() {
+      _inflight.remove(e.key);
+      if (kDebugMode) debugPrint('[miniatura] ${e.key} listo en ${DateTime.now().difference(t0).inMilliseconds} ms');
+    });
     _inflight[e.key] = f;
     return f;
   }
@@ -264,6 +268,7 @@ class EventThumbs {
     final known = FindingStore.instance.peek(e.key);
     final cached = await FrameCache.instance.get(e.key);
     final detector = await Detector.instance.ready;
+    if (kDebugMode) debugPrint('[miniatura] ${e.key} foto=${cached != null} visto=${known != null} detector=$detector');
     if (cached != null && (known != null || !detector)) return EventAnalysis(cached, known);
     if (cached != null) {
       // Foto ya guardada (de antes): solo falta revisarla.

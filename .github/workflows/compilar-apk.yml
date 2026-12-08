@@ -96,12 +96,14 @@ jobs:
           # El plugin del detector compila Java 11 con Kotlin 17: que sea aviso y no error.
           grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties || \
             echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
-          # El detector corre en el procesador: la librería de GPU no se usa (ahorra espacio).
+          # Más liviano: sin la librería de GPU del detector (corre en el procesador) y
+          # sin las librerías para emuladores x86 que traen algunos plugins.
           if [ -f android/app/build.gradle.kts ]; then
-            printf '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += setOf("**/libtensorflowlite_gpu_jni.so")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
+            printf '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += setOf("**/libtensorflowlite_gpu_jni.so", "**/x86/*.so", "**/x86_64/*.so")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
           else
-            printf "\nandroid {\n    packagingOptions {\n        jniLibs {\n            excludes += ['**/libtensorflowlite_gpu_jni.so']\n        }\n    }\n}\n" >> android/app/build.gradle
+            printf "\nandroid {\n    packagingOptions {\n        jniLibs {\n            excludes += ['**/libtensorflowlite_gpu_jni.so', '**/x86/*.so', '**/x86_64/*.so']\n        }\n    }\n}\n" >> android/app/build.gradle
           fi
+          tail -n 9 android/app/build.gradle* 
 
           # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
           MANIFEST=android/app/src/main/AndroidManifest.xml

@@ -159,6 +159,7 @@ jobs:
           [ -d app/capturas ] && cp -n app/capturas/*.png resultado/ 2>/dev/null || true
           grep '\[capturas\]' drive.log > resultado/registro.txt || true
           grep -iE '\[miniatura\]|\[detector\]|mpv|media_kit|tflite|litert' drive.log | tail -n 150 > resultado/medios.txt || true
+          grep -E '\[miniatura\]|\[detector\]' drive.log > resultado/detector.txt || true
           tail -n 80 drive.log > resultado/final-del-log.txt || true
           cp mediamtx.log isapi.log resultado/; tail -n 30 ffmpeg.log > resultado/ffmpeg.log 2>/dev/null || true
           ls -la resultado
