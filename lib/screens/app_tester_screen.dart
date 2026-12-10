@@ -323,6 +323,25 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
             IconButton(tooltip: 'Compartir informe', icon: const Icon(Icons.ios_share_rounded), onPressed: _share),
         ],
       ),
+      // Lo que está haciendo, siempre a la vista aunque la lista esté abajo.
+      bottomNavigationBar: _status == null
+          ? null
+          : SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(_status!, key: const Key('tester-estado'))),
+                  ],
+                ),
+              ),
+            ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 40),
         children: [
@@ -355,17 +374,6 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
           const SizedBox(height: 12),
           _form(saved),
           const SizedBox(height: 12),
-          if (_status != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(_status!, key: const Key('tester-estado'))),
-                ],
-              ),
-            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

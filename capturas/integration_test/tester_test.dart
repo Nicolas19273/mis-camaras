@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:mis_camaras/screens/app_tester_screen.dart';
+import 'package:mis_camaras/theme.dart';
 
 const anfitrion = '10.0.2.2';
 
@@ -101,12 +102,19 @@ void main() {
       await espera(300);
     }
 
-    /// Estado de cada revisión que muestra la pantalla.
-    Map<String, String> revisiones() {
+    /// Estado de cada revisión que muestra la pantalla (baja por la lista,
+    /// porque solo existen las tarjetas que están a la vista).
+    Future<Map<String, String>> revisiones() async {
       final out = <String, String>{};
+      await subir();
       for (final id in ['conexion', 'acceso', 'router', 'dns', 'hora', 'nube', 'video', 'secundario', 'alertas', 'seguridad', 'puertos']) {
         final f = find.byKey(Key('tester-item-$id'));
-        if (f.evaluate().isEmpty) continue;
+        try {
+          await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
+        } catch (_) {
+          out[id] = 'no está';
+          continue;
+        }
         final icono = find.descendant(of: f, matching: find.byType(Icon));
         final i = icono.evaluate().isEmpty ? null : (icono.evaluate().first.widget as Icon).icon;
         out[id] = switch (i) {
@@ -117,11 +125,12 @@ void main() {
           _ => '?',
         };
       }
+      await subir();
       return out;
     }
 
     await binding.convertFlutterSurfaceToImage();
-    await tester.pumpWidget(const MaterialApp(home: AppTesterScreen()));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(const Color(0xFF38BDF8)), home: const AppTesterScreen()));
     await espera(800);
     await captura('tester-vacio');
 
@@ -132,7 +141,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tocar(const Key('tester-solo-revisar'));
     await esperarFin(60);
-    final antesHik = revisiones();
+    final antesHik = await revisiones();
     registrar({'tipo': 'revision', 'equipo': 'hikvision', 'momento': 'antes', 'items': antesHik});
     comprobar(antesHik['dns'] == 'mal', 'Hikvision: detecta DNS 0.0.0.0');
     comprobar(antesHik['router'] == 'mal', 'Hikvision: detecta que no tiene router');
@@ -151,7 +160,8 @@ void main() {
     await captura('hik-arreglando');
     final terminoHik = await esperarFin(240);
     comprobar(terminoHik, 'Hikvision: terminó antes de 4 minutos');
-    final despuesHik = revisiones();
+    final despuesHik = await revisiones();
+    await subir();
     final resumenHik = textoDe(const Key('tester-resumen'));
     registrar({'tipo': 'revision', 'equipo': 'hikvision', 'momento': 'despues', 'items': despuesHik, 'resumen': resumenHik});
     comprobar(resumenHik.contains('Todo listo'), 'Hikvision: dice "Todo listo para Hik-Connect"');
@@ -175,19 +185,19 @@ void main() {
     comprobar(codigoEnPantalla, 'Hikvision: muestra el código de verificación para Hik-Connect');
     await captura('hik-agregar');
 
-    // Deshacer el último cambio (alertas) y comprobar que el equipo vuelve atrás.
-    final deshacer = find.textContaining('Deshacer');
-    if (deshacer.evaluate().isNotEmpty) {
-      await tester.ensureVisible(deshacer.first);
-      await espera(200);
-      await tester.tap(deshacer.first);
+    // Deshacer el cambio de las alertas y comprobar que el equipo vuelve atrás.
+    final deshacer = find.byKey(const Key('tester-deshacer-Alertas'));
+    try {
+      await tester.scrollUntilVisible(deshacer, 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
+      await espera(300);
+      await tester.tap(deshacer);
       await espera(2500);
       e = await estadoSimulado();
       final h2 = e['hik'] as Map<String, dynamic>;
-      comprobar(h2['centro'] == false, 'Hikvision: "Deshacer" devolvió las alertas como estaban');
+      comprobar(h2['centro'] == false && h2['movimiento'] == false, 'Hikvision: "Deshacer" devolvió las alertas como estaban');
       await captura('hik-deshacer');
-    } else {
-      comprobar(false, 'Hikvision: hay botón "Deshacer"');
+    } catch (err) {
+      comprobar(false, 'Hikvision: hay botón "Deshacer" en las alertas ($err)');
     }
 
     // ---------------- Dahua ----------------
@@ -197,7 +207,7 @@ void main() {
     await espera(300);
     await tocar(const Key('tester-solo-revisar'));
     await esperarFin(60);
-    final antesDahua = revisiones();
+    final antesDahua = await revisiones();
     registrar({'tipo': 'revision', 'equipo': 'dahua', 'momento': 'antes', 'items': antesDahua});
     comprobar(antesDahua['nube'] == 'mal', 'Dahua: detecta P2P apagado');
     comprobar(antesDahua['dns'] == 'mal', 'Dahua: detecta DNS 0.0.0.0');
@@ -212,7 +222,8 @@ void main() {
       await tocar(const Key('tester-arreglar-todo'));
       await esperarFin(120);
     }
-    final despuesDahua = revisiones();
+    final despuesDahua = await revisiones();
+    await subir();
     final resumenDahua = textoDe(const Key('tester-resumen'));
     registrar({'tipo': 'revision', 'equipo': 'dahua', 'momento': 'despues', 'items': despuesDahua, 'resumen': resumenDahua});
     comprobar(despuesDahua.values.every((v) => v == 'ok' || v == 'info'), 'Dahua: todas las revisiones quedaron bien');
