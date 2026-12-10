@@ -228,12 +228,18 @@ class Hik(Base):
         x = self.cuerpo()
         with candado:
             h = estado["hik"]
-            if ruta == "/ISAPI/System/Network/interfaces/1/ipAddress":
+            if ruta == "/ISAPI/System/reboot":
+                anotar("hik", "reinicio")
+            elif ruta == "/ISAPI/System/Network/interfaces/1/ipAddress":
                 for clave, bloque in (("gateway", "DefaultGateway"), ("dns1", "PrimaryDNS"), ("dns2", "SecondaryDNS")):
                     v = valor(x, "ipAddress", bloque)
                     if v is not None and v != h[clave]:
                         anotar("hik", f"{clave}: {h[clave]} -> {v}")
                         h[clave] = v
+                # Como muchos Hikvision: acepta, pero pide reiniciar para aplicar la red.
+                return self.responder(200, '<?xml version="1.0" encoding="UTF-8"?><ResponseStatus version="2.0">'
+                                      "<statusCode>7</statusCode><statusString>Reboot Required</statusString>"
+                                      "<subStatusCode>rebootRequired</subStatusCode></ResponseStatus>")
             elif ruta == "/ISAPI/System/time":
                 t = valor(x, "localTime") or ""
                 m = re.match(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})", t)

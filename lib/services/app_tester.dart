@@ -88,6 +88,9 @@ class AppTester {
   final changes = <TestChange>[];
   var items = <TestItem>[];
 
+  /// Algún cambio pidió reiniciar el equipo para aplicarse.
+  bool rebootNeeded = false;
+
   static const appName = {Brand.hikvision: 'Hik-Connect', Brand.dahua: 'DMSS'};
   String get app => appName[device.brand] ?? 'la app';
 
@@ -244,6 +247,39 @@ class AppTester {
     change.undone = true;
   }
 
+  /// Reinicia el equipo y espera a que vuelva a responder (hasta 4 minutos).
+  Future<bool> rebootAndWait({void Function(int seconds)? onTick}) async {
+    final api = DeviceApi(device);
+    try {
+      await api.reboot();
+    } finally {
+      api.close();
+    }
+    rebootNeeded = false;
+    changes.insert(0, TestChange('Reinicio', 'el equipo se reinició para aplicar los cambios'));
+    var waited = 0;
+    Future<void> pause(int s) async {
+      for (var i = 0; i < s; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        waited++;
+        onTick?.call(waited);
+      }
+    }
+
+    await pause(20); // mientras se apaga sigue respondiendo un rato
+    while (waited < 240) {
+      try {
+        final s = await Socket.connect(device.host, device.httpPort, timeout: const Duration(seconds: 2));
+        s.destroy();
+        await pause(15); // la web responde antes que el resto de los servicios
+        return true;
+      } catch (_) {
+        await pause(5);
+      }
+    }
+    return false;
+  }
+
   /// Espera a que el equipo quede conectado a Hik-Connect (hasta [max]).
   Future<bool?> waitCloudOnline({Duration max = const Duration(seconds: 90), void Function(int seconds)? onTick}) async {
     if (!hik) return null;
@@ -352,6 +388,7 @@ class AppTester {
             if (hik) {
               final before = hikXml!;
               final reboot = await _hikPut(_hikNetPath, hikNetFixXml(before, gateway: guess));
+              if (reboot) rebootNeeded = true;
               return TestChange('Router', '${gw?.isEmpty ?? true ? 'vacío' : gw} → $guess${reboot ? ' (se aplica al reiniciar)' : ''}',
                   undo: () async => _hikPut(_hikNetPath, before));
             }
@@ -376,6 +413,7 @@ class AppTester {
               // Se vuelve a leer por si el router cambió algo antes.
               final before = await _get(_hikNetPath);
               final reboot = await _hikPut(_hikNetPath, hikNetFixXml(before, dns1: publicDns1, dns2: publicDns2));
+              if (reboot) rebootNeeded = true;
               return TestChange('DNS', '${shown.isEmpty ? 'vacío' : shown} → $publicDns1 y $publicDns2${reboot ? ' (se aplica al reiniciar)' : ''}',
                   undo: () async => _hikPut(_hikNetPath, before));
             }
@@ -535,6 +573,7 @@ class AppTester {
             fixLabel: 'Dejarlo rápido para la app',
             fix: () async {
               final reboot = await _hikPut(mainPath, hikStreamFixXml(mainXml, gop: gop, smartOff: true));
+              if (reboot) rebootNeeded = true;
               return TestChange('Video principal',
                   '${m.smartCodec == true ? 'H.265+/H.264+ apagado · ' : ''}imagen completa cada ${m.keyframeSeconds?.toStringAsFixed(1) ?? '?'} s → 1 s'
                   '${reboot ? ' (se aplica al reiniciar)' : ''}',

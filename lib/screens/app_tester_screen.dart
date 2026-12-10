@@ -245,6 +245,37 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
     }
   }
 
+  /// Reinicia el equipo (algunos cambios lo piden) y vuelve a revisar.
+  Future<void> _reboot() async {
+    final t = _tester;
+    if (t == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _status = 'Reiniciando el equipo…';
+    });
+    try {
+      final back = await t.rebootAndWait(onTick: (s) {
+        if (mounted) setState(() => _status = 'Reiniciando el equipo… ($s s)');
+      });
+      if (!back) {
+        _finalNote = 'El equipo no volvió a responder en 4 minutos. Revisa que esté encendido y en la misma IP.';
+        return;
+      }
+      setState(() => _status = 'Revisando de nuevo…');
+      await t.run(onChange: _refresh);
+      _finalNote = _summaryNote(t);
+    } catch (e) {
+      _snack('No se pudo reiniciar: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _status = null;
+        });
+      }
+    }
+  }
+
   Future<void> _undo(TestChange c) async {
     final t = _tester;
     if (t == null || _busy) return;
@@ -343,6 +374,7 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
               ),
             ),
       body: ListView(
+        key: const Key('tester-lista'),
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 40),
         children: [
           GlowCard(
@@ -560,6 +592,18 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
           if (_finalNote != null) ...[
             const SizedBox(height: 10),
             Text(_finalNote!, key: const Key('tester-resumen'), style: const TextStyle(height: 1.4)),
+          ],
+          if (t.rebootNeeded && !_busy) ...[
+            const SizedBox(height: 10),
+            const Text('El equipo pide reiniciarse para aplicar algunos cambios (deja de grabar 1 a 2 minutos).',
+                style: TextStyle(height: 1.4)),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              key: const Key('tester-reiniciar'),
+              onPressed: _reboot,
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('Reiniciar y volver a revisar'),
+            ),
           ],
           if (fixable > 0 && !_busy) ...[
             const SizedBox(height: 10),

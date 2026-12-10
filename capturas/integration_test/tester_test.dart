@@ -92,13 +92,19 @@ void main() {
       await espera(300);
     }
 
+    final lista = find.descendant(of: find.byKey(const Key('tester-lista')), matching: find.byType(Scrollable)).first;
+
+    /// Vuelve arriba de la lista (hasta ver el campo de la IP).
     Future<void> subir() async {
-      await tester.drag(find.byType(ListView).first, const Offset(0, 4000));
+      try {
+        await tester.scrollUntilVisible(find.byKey(const Key('tester-ip')), -500, scrollable: lista, maxScrolls: 60);
+      } catch (_) {}
+      await tester.drag(lista, const Offset(0, 600));
       await espera(400);
     }
 
     Future<void> bajarHasta(Key key) async {
-      await tester.scrollUntilVisible(find.byKey(key), 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.byKey(key), 300, scrollable: lista, maxScrolls: 60);
       await espera(300);
     }
 
@@ -110,7 +116,7 @@ void main() {
       for (final id in ['conexion', 'acceso', 'router', 'dns', 'hora', 'nube', 'video', 'secundario', 'alertas', 'seguridad', 'puertos']) {
         final f = find.byKey(Key('tester-item-$id'));
         try {
-          await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
+          await tester.scrollUntilVisible(f, 250, scrollable: lista, maxScrolls: 60);
         } catch (_) {
           out[id] = 'no está';
           continue;
@@ -185,10 +191,27 @@ void main() {
     comprobar(codigoEnPantalla, 'Hikvision: muestra el código de verificación para Hik-Connect');
     await captura('hik-agregar');
 
+    // El equipo pidió reiniciar (al cambiar la red): la app lo ofrece y vuelve a revisar.
+    await subir();
+    final reiniciar = find.byKey(const Key('tester-reiniciar'));
+    comprobar(reiniciar.evaluate().isNotEmpty, 'Hikvision: ofrece reiniciar porque el equipo lo pidió');
+    if (reiniciar.evaluate().isNotEmpty) {
+      await captura('hik-pide-reinicio');
+      await tocar(const Key('tester-reiniciar'));
+      await espera(3000);
+      await captura('hik-reiniciando');
+      comprobar(await esperarFin(150), 'Hikvision: volvió a revisar después del reinicio');
+      e = await estadoSimulado();
+      final cambiosSim = (e['cambios'] as List).map((c) => (c as Map)['cambio']).toList();
+      comprobar(cambiosSim.contains('reinicio'), 'Hikvision (equipo): recibió la orden de reinicio');
+      final trasReinicio = await revisiones();
+      comprobar(trasReinicio.values.every((v) => v == 'ok' || v == 'info'), 'Hikvision: todo sigue bien tras el reinicio');
+    }
+
     // Deshacer el cambio de las alertas y comprobar que el equipo vuelve atrás.
     final deshacer = find.byKey(const Key('tester-deshacer-Alertas'));
     try {
-      await tester.scrollUntilVisible(deshacer, 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
+      await tester.scrollUntilVisible(deshacer, 250, scrollable: lista, maxScrolls: 60);
       await espera(300);
       await tester.tap(deshacer);
       await espera(2500);
@@ -239,7 +262,7 @@ void main() {
     comprobar(d['Encode[0].ExtraFormat[0].VideoEnable'] == 'true', 'Dahua (equipo): video secundario activado');
     comprobar(d['MotionDetect[0].Enable'] == 'true', 'Dahua (equipo): detección de movimiento activada');
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -6000));
+    await tester.drag(lista, const Offset(0, -6000));
     await espera(600);
     await captura('dahua-agregar');
 
