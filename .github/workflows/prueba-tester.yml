@@ -1,0 +1,167 @@
+# Prueba del modo tester (DMSS / Hik-Connect): un emulador de Android usa la
+# app contra un Hikvision y un Dahua simulados con las fallas típicas de una
+# instalación (nube apagada, DNS 0.0.0.0, sin router, hora corrida, H.265+,
+# video secundario apagado, alertas apagadas). Comprueba que la app las
+# encuentra, las arregla, que el equipo quedó arreglado y que "Deshacer" sirve.
+# Resultado: artifact «tester» y rama «tester-resultado».
+
+name: Prueba del modo tester
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['tester**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tester-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Armar proyecto Flutter
+        run: |
+          flutter --version
+          flutter create --org cl.miscamaras --project-name mis_camaras --platforms android app
+          rm -rf app/lib app/test
+          cp -r lib test app/
+          cd app
+          flutter pub add media_kit media_kit_video media_kit_libs_video \
+            shared_preferences flutter_secure_storage http open_filex crypto background_downloader "gal:^2.3.0" path_provider "qr_flutter:^4.1.0" \
+            google_mlkit_text_recognition "speech_to_text:^7.0.0" "share_plus:^10.1.4" tflite_flutter archive url_launcher
+
+          # Detector de personas y animales (modelo + etiquetas en assets/models/).
+          bash ../scripts/bajar_modelo.sh
+          # El plugin del detector compila Java 11 con Kotlin 17: que sea aviso y no error.
+          grep -q "kotlin.jvm.target.validation.mode" android/gradle.properties || \
+            echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
+
+          # Permisos: internet, instalar actualizaciones, notificaciones y búsqueda en el WiFi.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$MANIFEST"
+          sed -i 's|android:label="mis_camaras"|android:label="CamPro Installer"|' "$MANIFEST"
+          # Permite hablar por HTTP con las cámaras de la red local (PTZ y configuración).
+          sed -i 's|<application|<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+          grep -n "permission\|android:label\|Cleartext" "$MANIFEST"
+
+          # El descargador en segundo plano necesita Kotlin 2.1 o más nuevo.
+          SETTINGS=android/settings.gradle.kts
+          [ -f "$SETTINGS" ] || SETTINGS=android/settings.gradle
+          KV=$(grep -oE 'org\.jetbrains\.kotlin\.android"\)? version "[0-9.]+' "$SETTINGS" | grep -oE '[0-9.]+$' || true)
+          echo "Kotlin del proyecto: ${KV:-desconocido}"
+          if [ -n "$KV" ] && [ "$(printf '%s\n' "$KV" 2.1.0 | sort -V | head -n1)" != "2.1.0" ]; then
+            sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[0-9.]+/\12.1.20/' "$SETTINGS"
+            echo "Kotlin actualizado a 2.1.20"
+          fi
+          grep -n "kotlin" "$SETTINGS" || true
+
+          # Actividad principal con el permiso de búsqueda en la red (MulticastLock).
+          MAIN_ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -n1)
+          echo "MainActivity: $MAIN_ACTIVITY"
+          head -n1 "$MAIN_ACTIVITY"
+          cp ../branding/android/MainActivity.kt "$MAIN_ACTIVITY"
+
+          # Ícono propio de la app.
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r ../branding/android/res/. android/app/src/main/res/
+
+      - name: Revisar código y pruebas
+        working-directory: app
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Agregar la prueba del tester
+        working-directory: app
+        run: |
+          flutter pub add 'dev:integration_test:{"sdk":"flutter"}' 'dev:flutter_driver:{"sdk":"flutter"}'
+          cp -r ../capturas/integration_test ../capturas/test_driver .
+
+      - name: Equipos simulados (Hikvision 8081 y Dahua 8082)
+        run: |
+          nohup python3 capturas/tester_simulado.py 8081 8082 > simulados.log 2>&1 &
+          sleep 2
+          curl -s -o /dev/null -w "Hikvision sin clave: %{http_code}\n" http://127.0.0.1:8081/ISAPI/System/deviceInfo
+          curl -s --digest -u admin:Prueba123 "http://127.0.0.1:8082/cgi-bin/magicBox.cgi?action=getDeviceType"
+
+      - name: Activar KVM (emulador rápido)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Probar el modo tester en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: app
+          script: |
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/tester_test.dart -d emulator-5554 2>&1 | tee ../drive.log || true
+
+      - name: Resumen
+        if: always()
+        run: |
+          mkdir -p resultado
+          grep '\[tester\]' drive.log > resultado/tester-registro.txt || true
+          python3 - <<'PY' > resultado/tester.txt || true
+          import json
+          ok = mal = 0
+          for linea in open('resultado/tester-registro.txt', encoding='utf-8'):
+              d = json.loads(linea.split('[tester] ', 1)[1])
+              if d.get('tipo') == 'comprobacion':
+                  print(('OK   ' if d['ok'] else 'FALLA'), d['que'])
+                  ok += d['ok']; mal += not d['ok']
+              elif d.get('tipo') == 'revision':
+                  print(f"--- {d['equipo']} {d['momento']}: {d['items']}" + (f" · {d.get('resumen')}" if d.get('resumen') else ''))
+          print(f"\n{ok} bien, {mal} fallas")
+          PY
+          cat resultado/tester.txt || true
+          curl -s http://127.0.0.1:8081/estado > resultado/equipos-simulados.json || true
+          tail -n 120 drive.log > resultado/final-del-log.txt || true
+          cp drive.log simulados.log resultado/ 2>/dev/null || true
+          [ -d app/capturas ] && cp app/capturas/*.png resultado/ 2>/dev/null || true
+          ls -la resultado
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tester
+          path: resultado/
+          retention-days: 14
+
+      - name: Guardar en la rama tester-resultado
+        if: always()
+        run: |
+          cd resultado
+          git init -q -b tester-resultado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Tester de ${{ github.sha }} [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:tester-resultado

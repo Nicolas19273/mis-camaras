@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/brand_badge.dart';
 import '../widgets/rec_status.dart';
 import '../widgets/ui_kit.dart';
+import 'app_tester_screen.dart';
 import 'channels_screen.dart';
 import 'device_form_screen.dart';
 import 'network_screen.dart';
@@ -355,6 +356,17 @@ class _DeviceToolsScreenState extends State<DeviceToolsScreen> {
               onTap: _openChannels,
             ),
             const SectionLabel('Red'),
+            if (device.brand == Brand.hikvision || device.brand == Brand.dahua) ...[
+              _ToolTile(
+                icon: Icons.fact_check_outlined,
+                title: 'Modo tester: ${device.brand == Brand.hikvision ? 'Hik-Connect' : 'DMSS'}',
+                subtitle: 'Revisa y deja listo el equipo para la app de la marca: nube, internet, hora, video y alertas',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => AppTesterScreen(device: _device, store: widget.store),
+                )),
+              ),
+              const SizedBox(height: 8),
+            ],
             _ToolTile(
               icon: Icons.lan_outlined,
               title: 'Cambiar IP',

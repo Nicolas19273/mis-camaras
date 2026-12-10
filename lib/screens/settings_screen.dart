@@ -8,6 +8,7 @@ import '../widgets/ambient.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/network_sheet.dart';
 import '../widgets/update_sheet.dart';
+import 'app_tester_screen.dart';
 import 'health_screen.dart';
 
 /// Pestaña "Ajustes": actualizaciones, apariencia y video.
@@ -211,6 +212,18 @@ class SettingsScreen extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => HealthScreen(store: store)),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.fact_check_outlined),
+                    title: const Text('Modo tester (DMSS / Hik-Connect)'),
+                    subtitle: const Text(
+                      'Escribe la IP de un equipo Hikvision o Dahua y lo deja funcionando en la app de la marca.',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => AppTesterScreen(store: store)),
                     ),
                   ),
                 ],
