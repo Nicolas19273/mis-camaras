@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:mis_camaras/screens/app_tester_screen.dart';
+import 'package:mis_camaras/services/app_tester.dart';
 import 'package:mis_camaras/theme.dart';
 
 const anfitrion = '10.0.2.2';
@@ -108,31 +109,22 @@ void main() {
       await espera(300);
     }
 
-    /// Estado de cada revisión que muestra la pantalla (baja por la lista,
-    /// porque solo existen las tarjetas que están a la vista).
+    /// Estado de cada revisión que muestra la pantalla (se lee del probador
+    /// de la pantalla: la lista solo arma las tarjetas que están a la vista).
     Future<Map<String, String>> revisiones() async {
-      final out = <String, String>{};
-      await subir();
-      for (final id in ['conexion', 'acceso', 'router', 'dns', 'hora', 'nube', 'video', 'secundario', 'alertas', 'seguridad', 'puertos']) {
-        final f = find.byKey(Key('tester-item-$id'));
-        try {
-          await tester.scrollUntilVisible(f, 250, scrollable: lista, maxScrolls: 60);
-        } catch (_) {
-          out[id] = 'no está';
-          continue;
-        }
-        final icono = find.descendant(of: f, matching: find.byType(Icon));
-        final i = icono.evaluate().isEmpty ? null : (icono.evaluate().first.widget as Icon).icon;
-        out[id] = switch (i) {
-          Icons.check_circle_rounded => 'ok',
-          Icons.warning_amber_rounded => 'aviso',
-          Icons.error_rounded => 'mal',
-          Icons.info_outline_rounded => 'info',
-          _ => '?',
-        };
-      }
-      await subir();
-      return out;
+      await espera(300);
+      final dynamic estadoPantalla = tester.state(find.byType(AppTesterScreen));
+      final probador = estadoPantalla.probador as AppTester?;
+      return {
+        for (final i in probador?.items ?? const <TestItem>[])
+          i.id: switch (i.level) {
+            TestLevel.ok => 'ok',
+            TestLevel.warn => 'aviso',
+            TestLevel.bad => 'mal',
+            TestLevel.info => 'info',
+            TestLevel.running => 'revisando',
+          },
+      };
     }
 
     await binding.convertFlutterSurfaceToImage();
@@ -171,7 +163,7 @@ void main() {
     final resumenHik = textoDe(const Key('tester-resumen'));
     registrar({'tipo': 'revision', 'equipo': 'hikvision', 'momento': 'despues', 'items': despuesHik, 'resumen': resumenHik});
     comprobar(resumenHik.contains('Todo listo'), 'Hikvision: dice "Todo listo para Hik-Connect"');
-    comprobar(despuesHik.values.every((v) => v == 'ok' || v == 'info'), 'Hikvision: todas las revisiones quedaron bien');
+    comprobar(despuesHik.length == 11 && despuesHik.values.every((v) => v == 'ok' || v == 'info'), 'Hikvision: todas las revisiones quedaron bien');
     await captura('hik-listo');
 
     var e = await estadoSimulado();
@@ -205,7 +197,7 @@ void main() {
       final cambiosSim = (e['cambios'] as List).map((c) => (c as Map)['cambio']).toList();
       comprobar(cambiosSim.contains('reinicio'), 'Hikvision (equipo): recibió la orden de reinicio');
       final trasReinicio = await revisiones();
-      comprobar(trasReinicio.values.every((v) => v == 'ok' || v == 'info'), 'Hikvision: todo sigue bien tras el reinicio');
+      comprobar(trasReinicio.length == 11 && trasReinicio.values.every((v) => v == 'ok' || v == 'info'), 'Hikvision: todo sigue bien tras el reinicio');
     }
 
     // Deshacer el cambio de las alertas y comprobar que el equipo vuelve atrás.
@@ -249,7 +241,7 @@ void main() {
     await subir();
     final resumenDahua = textoDe(const Key('tester-resumen'));
     registrar({'tipo': 'revision', 'equipo': 'dahua', 'momento': 'despues', 'items': despuesDahua, 'resumen': resumenDahua});
-    comprobar(despuesDahua.values.every((v) => v == 'ok' || v == 'info'), 'Dahua: todas las revisiones quedaron bien');
+    comprobar(despuesDahua.length == 11 && despuesDahua.values.every((v) => v == 'ok' || v == 'info'), 'Dahua: todas las revisiones quedaron bien');
     await captura('dahua-listo');
 
     e = await estadoSimulado();

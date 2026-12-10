@@ -39,6 +39,9 @@ class _AppTesterScreenState extends State<AppTesterScreen> {
   bool _showPass = false;
 
   AppTester? _tester;
+
+  /// Para las pruebas automáticas: el probador en uso.
+  AppTester? get probador => _tester;
   bool _busy = false;
   String? _status;
   String? _error;
