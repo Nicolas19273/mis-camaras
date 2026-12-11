@@ -1,0 +1,43 @@
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"hikvision","momento":"antes","items":{"conexion":"ok","acceso":"ok","router":"mal","dns":"mal","hora":"mal","nube":"mal","video":"aviso","secundario":"mal","alertas":"aviso","seguridad":"ok","puertos":"info"}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta DNS 0.0.0.0"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta que no tiene router"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta Hik-Connect apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta H.265+ / imagen completa cada 5 s"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta video secundario apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta alertas apagadas"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: detecta la hora corrida 1 h"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: terminó antes de 4 minutos"}
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"hikvision","momento":"despues","items":{"conexion":"ok","acceso":"ok","router":"ok","dns":"ok","hora":"ok","nube":"ok","video":"ok","secundario":"ok","alertas":"ok","seguridad":"ok","puertos":"info"},"resumen":"Todo listo para Hik-Connect."}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: dice \"Todo listo para Hik-Connect\""}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: todas las revisiones quedaron bien"}
+I/flutter ( 6666): [tester] {"tipo":"equipo","equipo":"hikvision","estado":{"ip":"192.168.1.65","mask":"255.255.255.0","gateway":"192.168.1.1","dns1":"8.8.8.8","dns2":"1.1.1.1","hora_corrida_s":-2,"ezviz":true,"codigo":"75HK4A5K","ezviz_desde":1796947373.8888402,"smart":false,"gop":20,"fps":20,"sub":true,"movimiento":true,"centro":true}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): DNS 8.8.8.8"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): router 192.168.1.1"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): Hik-Connect activado con código"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): sin H.265+ y una imagen completa por segundo"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): video secundario activado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): alertas activadas"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): hora puesta"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: muestra el código de verificación para Hik-Connect"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: ofrece reiniciar porque el equipo lo pidió"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: volvió a revisar después del reinicio"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): recibió la orden de reinicio"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: todo sigue bien tras el reinicio"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: \"Deshacer\" devolvió las alertas como estaban"}
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"dahua","momento":"antes","items":{"conexion":"ok","acceso":"ok","router":"ok","dns":"mal","hora":"ok","nube":"mal","video":"aviso","secundario":"mal","alertas":"aviso","seguridad":"ok","puertos":"info"}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta P2P apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta DNS 0.0.0.0"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta codificación inteligente / imagen cada 5 s"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta video secundario apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta movimiento apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: muestra \"Arreglar todo\""}
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"dahua","momento":"despues","items":{"conexion":"ok","acceso":"ok","router":"ok","dns":"ok","hora":"ok","nube":"ok","video":"ok","secundario":"ok","alertas":"ok","seguridad":"ok","puertos":"info"},"resumen":"Todo listo para DMSS."}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: todas las revisiones quedaron bien"}
+I/flutter ( 6666): [tester] {"tipo":"equipo","equipo":"dahua","estado":{"Network.DefaultInterface":"eth0","Network.eth0.IPAddress":"192.168.1.108","Network.eth0.SubnetMask":"255.255.255.0","Network.eth0.DefaultGateway":"192.168.1.1","Network.eth0.DhcpEnable":"false","Network.eth0.DnsServers[0]":"8.8.8.8","Network.eth0.DnsServers[1]":"1.1.1.1","Network.eth0.PhysicalAddress":"3c:ef:8c:11:22:33","T2UServer.Enable":"true","Encode[0].MainFormat[0].Video.Compression":"H.265","Encode[0].MainFormat[0].Video.FPS":"25","Encode[0].MainFormat[0].Video.GOP":"25","Encode[0].ExtraFormat[0].VideoEnable":"true","Encode[0].ExtraFormat[0].Video.Compression":"H.264","Encode[0].ExtraFormat[0].Video.FPS":"15","SmartEncode[0][0].Enable":"false","SmartEncode[0][1].Enable":"false","MotionDetect[0].Enable":"true"}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): P2P activado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): DNS 8.8.8.8"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): una imagen completa por segundo"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): codificación inteligente apagada"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): video secundario activado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): detección de movimiento activada"}
+I/flutter ( 6666): [tester] {"tipo":"final","fallos":[]}

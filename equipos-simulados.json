@@ -1,0 +1,137 @@
+{
+ "hik": {
+  "ip": "192.168.1.65",
+  "mask": "255.255.255.0",
+  "gateway": "192.168.1.1",
+  "dns1": "8.8.8.8",
+  "dns2": "1.1.1.1",
+  "hora_corrida_s": -2,
+  "ezviz": true,
+  "codigo": "75HK4A5K",
+  "ezviz_desde": 1796947373.8888402,
+  "smart": false,
+  "gop": 20,
+  "fps": 20,
+  "sub": true,
+  "movimiento": false,
+  "centro": false
+ },
+ "dahua": {
+  "Network.DefaultInterface": "eth0",
+  "Network.eth0.IPAddress": "192.168.1.108",
+  "Network.eth0.SubnetMask": "255.255.255.0",
+  "Network.eth0.DefaultGateway": "192.168.1.1",
+  "Network.eth0.DhcpEnable": "false",
+  "Network.eth0.DnsServers[0]": "8.8.8.8",
+  "Network.eth0.DnsServers[1]": "1.1.1.1",
+  "Network.eth0.PhysicalAddress": "3c:ef:8c:11:22:33",
+  "T2UServer.Enable": "true",
+  "Encode[0].MainFormat[0].Video.Compression": "H.265",
+  "Encode[0].MainFormat[0].Video.FPS": "25",
+  "Encode[0].MainFormat[0].Video.GOP": "25",
+  "Encode[0].ExtraFormat[0].VideoEnable": "true",
+  "Encode[0].ExtraFormat[0].Video.Compression": "H.264",
+  "Encode[0].ExtraFormat[0].Video.FPS": "15",
+  "SmartEncode[0][0].Enable": "false",
+  "SmartEncode[0][1].Enable": "false",
+  "MotionDetect[0].Enable": "true"
+ },
+ "dahua_hora_corrida_s": 0,
+ "cambios": [
+  {
+   "equipo": "hik",
+   "cambio": "gateway: 0.0.0.0 -> 192.168.1.1",
+   "hora": 1796947369.3523598
+  },
+  {
+   "equipo": "hik",
+   "cambio": "dns1: 0.0.0.0 -> 8.8.8.8",
+   "hora": 1796947370.3602643
+  },
+  {
+   "equipo": "hik",
+   "cambio": "dns2: 0.0.0.0 -> 1.1.1.1",
+   "hora": 1796947370.3602688
+  },
+  {
+   "equipo": "hik",
+   "cambio": "hora corrida -> -2 s",
+   "hora": 1796947371.923061
+  },
+  {
+   "equipo": "hik",
+   "cambio": "hik-connect activado",
+   "hora": 1796947373.8888419
+  },
+  {
+   "equipo": "hik",
+   "cambio": "principal: gop 20 smart False",
+   "hora": 1796947374.392328
+  },
+  {
+   "equipo": "hik",
+   "cambio": "secundario activado",
+   "hora": 1796947374.9018927
+  },
+  {
+   "equipo": "hik",
+   "cambio": "movimiento True",
+   "hora": 1796947374.9973361
+  },
+  {
+   "equipo": "hik",
+   "cambio": "aviso a la nube True",
+   "hora": 1796947375.0195158
+  },
+  {
+   "equipo": "hik",
+   "cambio": "reinicio",
+   "hora": 1796947392.9950628
+  },
+  {
+   "equipo": "hik",
+   "cambio": "aviso a la nube False",
+   "hora": 1796947435.1522386
+  },
+  {
+   "equipo": "hik",
+   "cambio": "movimiento False",
+   "hora": 1796947435.6506305
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "Network.eth0.DnsServers[0]: 0.0.0.0 -> 8.8.8.8",
+   "hora": 1796947449.1165535
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "Network.eth0.DnsServers[1]: 0.0.0.0 -> 1.1.1.1",
+   "hora": 1796947449.1165564
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "T2UServer.Enable: false -> true",
+   "hora": 1796947449.5830574
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "Encode[0].MainFormat[0].Video.GOP: 125 -> 25",
+   "hora": 1796947450.0944521
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "SmartEncode[0][0].Enable: true -> false",
+   "hora": 1796947450.0944548
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "Encode[0].ExtraFormat[0].VideoEnable: false -> true",
+   "hora": 1796947450.5969684
+  },
+  {
+   "equipo": "dahua",
+   "cambio": "MotionDetect[0].Enable: false -> true",
+   "hora": 1796947451.0990653
+  }
+ ]
+}

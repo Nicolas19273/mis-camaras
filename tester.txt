@@ -1,0 +1,42 @@
+--- hikvision antes: {'conexion': 'ok', 'acceso': 'ok', 'router': 'mal', 'dns': 'mal', 'hora': 'mal', 'nube': 'mal', 'video': 'aviso', 'secundario': 'mal', 'alertas': 'aviso', 'seguridad': 'ok', 'puertos': 'info'}
+OK    Hikvision: detecta DNS 0.0.0.0
+OK    Hikvision: detecta que no tiene router
+OK    Hikvision: detecta Hik-Connect apagado
+OK    Hikvision: detecta H.265+ / imagen completa cada 5 s
+OK    Hikvision: detecta video secundario apagado
+OK    Hikvision: detecta alertas apagadas
+OK    Hikvision: detecta la hora corrida 1 h
+OK    Hikvision: terminó antes de 4 minutos
+--- hikvision despues: {'conexion': 'ok', 'acceso': 'ok', 'router': 'ok', 'dns': 'ok', 'hora': 'ok', 'nube': 'ok', 'video': 'ok', 'secundario': 'ok', 'alertas': 'ok', 'seguridad': 'ok', 'puertos': 'info'} · Todo listo para Hik-Connect.
+OK    Hikvision: dice "Todo listo para Hik-Connect"
+OK    Hikvision: todas las revisiones quedaron bien
+OK    Hikvision (equipo): DNS 8.8.8.8
+OK    Hikvision (equipo): router 192.168.1.1
+OK    Hikvision (equipo): Hik-Connect activado con código
+OK    Hikvision (equipo): sin H.265+ y una imagen completa por segundo
+OK    Hikvision (equipo): video secundario activado
+OK    Hikvision (equipo): alertas activadas
+OK    Hikvision (equipo): hora puesta
+OK    Hikvision: muestra el código de verificación para Hik-Connect
+OK    Hikvision: ofrece reiniciar porque el equipo lo pidió
+OK    Hikvision: volvió a revisar después del reinicio
+OK    Hikvision (equipo): recibió la orden de reinicio
+OK    Hikvision: todo sigue bien tras el reinicio
+OK    Hikvision: "Deshacer" devolvió las alertas como estaban
+--- dahua antes: {'conexion': 'ok', 'acceso': 'ok', 'router': 'ok', 'dns': 'mal', 'hora': 'ok', 'nube': 'mal', 'video': 'aviso', 'secundario': 'mal', 'alertas': 'aviso', 'seguridad': 'ok', 'puertos': 'info'}
+OK    Dahua: detecta P2P apagado
+OK    Dahua: detecta DNS 0.0.0.0
+OK    Dahua: detecta codificación inteligente / imagen cada 5 s
+OK    Dahua: detecta video secundario apagado
+OK    Dahua: detecta movimiento apagado
+OK    Dahua: muestra "Arreglar todo"
+--- dahua despues: {'conexion': 'ok', 'acceso': 'ok', 'router': 'ok', 'dns': 'ok', 'hora': 'ok', 'nube': 'ok', 'video': 'ok', 'secundario': 'ok', 'alertas': 'ok', 'seguridad': 'ok', 'puertos': 'info'} · Todo listo para DMSS.
+OK    Dahua: todas las revisiones quedaron bien
+OK    Dahua (equipo): P2P activado
+OK    Dahua (equipo): DNS 8.8.8.8
+OK    Dahua (equipo): una imagen completa por segundo
+OK    Dahua (equipo): codificación inteligente apagada
+OK    Dahua (equipo): video secundario activado
+OK    Dahua (equipo): detección de movimiento activada
+
+36 bien, 0 fallas

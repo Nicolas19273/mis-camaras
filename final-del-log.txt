@@ -1,0 +1,120 @@
+D/EGL_emulation( 6666): app_time_stats: avg=1927.18ms min=1927.18ms max=1927.18ms count=1
+D/EGL_emulation( 6666): app_time_stats: avg=51.45ms min=16.91ms max=159.31ms count=20
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: ofrece reiniciar porque el equipo lo pidió"}
+D/EGL_emulation( 6666): app_time_stats: avg=1412.09ms min=1412.09ms max=1412.09ms count=1
+D/EGL_emulation( 6666): app_time_stats: avg=69.17ms min=30.35ms max=214.16ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=59.84ms min=17.60ms max=69.11ms count=17
+D/EGL_emulation( 6666): app_time_stats: avg=67.54ms min=60.86ms max=81.77ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.70ms min=61.11ms max=80.78ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=4306.30ms min=4306.30ms max=4306.30ms count=1
+D/EGL_emulation( 6666): app_time_stats: avg=78.54ms min=63.88ms max=218.82ms count=13
+D/EGL_emulation( 6666): app_time_stats: avg=67.59ms min=64.25ms max=80.52ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.81ms min=57.72ms max=88.29ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.73ms min=63.93ms max=82.15ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.79ms min=62.40ms max=85.46ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.82ms min=65.78ms max=80.63ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.61ms min=64.38ms max=84.40ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.84ms min=63.38ms max=83.10ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.68ms min=64.10ms max=81.76ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.79ms min=64.05ms max=79.79ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.75ms min=62.84ms max=83.50ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.79ms min=63.02ms max=81.96ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.72ms min=63.72ms max=83.02ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.88ms min=61.79ms max=84.75ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.64ms min=64.07ms max=80.80ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=68.24ms min=62.61ms max=80.37ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.40ms min=52.81ms max=78.82ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=70.05ms min=59.51ms max=121.18ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.57ms min=61.74ms max=82.17ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.76ms min=52.96ms max=94.51ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.82ms min=60.48ms max=76.61ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.62ms min=59.42ms max=85.21ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.74ms min=64.15ms max=82.78ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.99ms min=61.95ms max=83.06ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.92ms min=63.42ms max=79.39ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.39ms min=61.29ms max=76.54ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.77ms min=60.89ms max=80.17ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.88ms min=61.44ms max=88.29ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.58ms min=59.18ms max=82.11ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.78ms min=63.56ms max=81.21ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.97ms min=64.62ms max=80.75ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.51ms min=62.05ms max=88.30ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=70.24ms min=61.27ms max=88.07ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.60ms min=62.31ms max=86.24ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.79ms min=63.70ms max=82.03ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.94ms min=62.26ms max=79.60ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.56ms min=63.88ms max=80.83ms count=15
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: volvió a revisar después del reinicio"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision (equipo): recibió la orden de reinicio"}
+D/EGL_emulation( 6666): app_time_stats: avg=123.78ms min=58.86ms max=564.08ms count=9
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: todo sigue bien tras el reinicio"}
+D/EGL_emulation( 6666): app_time_stats: avg=46.26ms min=15.62ms max=72.21ms count=22
+D/EGL_emulation( 6666): app_time_stats: avg=67.88ms min=59.10ms max=99.06ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=66.70ms min=61.53ms max=72.08ms count=15
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Hikvision: \"Deshacer\" devolvió las alertas como estaban"}
+D/EGL_emulation( 6666): app_time_stats: avg=129.14ms min=65.63ms max=565.26ms count=8
+D/EGL_emulation( 6666): app_time_stats: avg=42333.86ms min=42333.86ms max=42333.86ms count=1
+D/EGL_emulation( 6666): app_time_stats: avg=58.06ms min=20.00ms max=156.44ms count=18
+I/ImeTracker( 6666): cl.miscamaras.mis_camaras:ca36087d: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+D/InputMethodManager( 6666): showSoftInput() view=io.flutter.embedding.android.FlutterView{6eab100 VFE...... .F...... 0,0-1080,2337 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+D/InsetsController( 6666): show(ime(), fromIme=true)
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+I/ImeTracker( 6666): cl.miscamaras.mis_camaras:ca36087d: onShown
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+D/EGL_emulation( 6666): app_time_stats: avg=1016.96ms min=1016.96ms max=1016.96ms count=1
+I/ImeTracker( 6666): cl.miscamaras.mis_camaras:545ae0df: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+W/WindowOnBackDispatcher( 6666): sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@197995379 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@f99d601
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+D/EGL_emulation( 6666): app_time_stats: avg=65.03ms min=25.69ms max=214.77ms count=16
+I/ImeTracker( 6666): cl.miscamaras.mis_camaras:c50c7615: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker( 6666): cl.miscamaras.mis_camaras:545ae0df: onHidden
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+D/FlutterJNI( 6666): Sending viewport metrics to the engine.
+D/EGL_emulation( 6666): app_time_stats: avg=69.81ms min=39.31ms max=174.70ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=66.86ms min=63.94ms max=70.27ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.50ms min=59.52ms max=83.47ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=68.08ms min=60.06ms max=88.20ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=68.73ms min=59.83ms max=105.46ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=68.02ms min=57.11ms max=98.68ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=69.56ms min=49.75ms max=103.03ms count=15
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"dahua","momento":"antes","items":{"conexion":"ok","acceso":"ok","router":"ok","dns":"mal","hora":"ok","nube":"mal","video":"aviso","secundario":"mal","alertas":"aviso","seguridad":"ok","puertos":"info"}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta P2P apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta DNS 0.0.0.0"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta codificación inteligente / imagen cada 5 s"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta video secundario apagado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: detecta movimiento apagado"}
+D/EGL_emulation( 6666): app_time_stats: avg=2230.81ms min=64.33ms max=8057.62ms count=4
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: muestra \"Arreglar todo\""}
+D/EGL_emulation( 6666): app_time_stats: avg=77.20ms min=62.42ms max=221.83ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=59.03ms min=26.27ms max=78.65ms count=17
+E/FrameTracker( 6666): force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@cl.miscamaras.mis_camaras>
+E/FrameTracker( 6666): force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@cl.miscamaras.mis_camaras>
+D/EGL_emulation( 6666): app_time_stats: avg=68.79ms min=59.49ms max=86.53ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=68.59ms min=55.98ms max=87.62ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=66.53ms min=64.37ms max=70.41ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.28ms min=65.02ms max=76.50ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.11ms min=59.73ms max=89.94ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=66.57ms min=64.17ms max=69.27ms count=16
+D/EGL_emulation( 6666): app_time_stats: avg=67.87ms min=63.11ms max=87.38ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.90ms min=64.26ms max=83.54ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.32ms min=61.26ms max=75.47ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=67.74ms min=62.84ms max=80.25ms count=15
+D/EGL_emulation( 6666): app_time_stats: avg=59.00ms min=22.82ms max=85.59ms count=17
+I/flutter ( 6666): [tester] {"tipo":"revision","equipo":"dahua","momento":"despues","items":{"conexion":"ok","acceso":"ok","router":"ok","dns":"ok","hora":"ok","nube":"ok","video":"ok","secundario":"ok","alertas":"ok","seguridad":"ok","puertos":"info"},"resumen":"Todo listo para DMSS."}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua: todas las revisiones quedaron bien"}
+D/EGL_emulation( 6666): app_time_stats: avg=13366.33ms min=13366.33ms max=13366.33ms count=1
+I/flutter ( 6666): [tester] {"tipo":"equipo","equipo":"dahua","estado":{"Network.DefaultInterface":"eth0","Network.eth0.IPAddress":"192.168.1.108","Network.eth0.SubnetMask":"255.255.255.0","Network.eth0.DefaultGateway":"192.168.1.1","Network.eth0.DhcpEnable":"false","Network.eth0.DnsServers[0]":"8.8.8.8","Network.eth0.DnsServers[1]":"1.1.1.1","Network.eth0.PhysicalAddress":"3c:ef:8c:11:22:33","T2UServer.Enable":"true","Encode[0].MainFormat[0].Video.Compression":"H.265","Encode[0].MainFormat[0].Video.FPS":"25","Encode[0].MainFormat[0].Video.GOP":"25","Encode[0].ExtraFormat[0].VideoEnable":"true","Encode[0].ExtraFormat[0].Video.Compression":"H.264","Encode[0].ExtraFormat[0].Video.FPS":"15","SmartEncode[0][0].Enable":"false","SmartEncode[0][1].Enable":"false","MotionDetect[0].Enable":"true"}}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): P2P activado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): DNS 8.8.8.8"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): una imagen completa por segundo"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): codificación inteligente apagada"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): video secundario activado"}
+I/flutter ( 6666): [tester] {"tipo":"comprobacion","ok":true,"que":"Dahua (equipo): detección de movimiento activada"}
+D/EGL_emulation( 6666): app_time_stats: avg=105.32ms min=27.20ms max=760.95ms count=16
+D/EGL_emulation( 6666): app_time_stats: avg=62.55ms min=18.95ms max=80.06ms count=17
+D/EGL_emulation( 6666): app_time_stats: avg=1823.75ms min=1823.75ms max=1823.75ms count=1
+I/flutter ( 6666): [tester] {"tipo":"final","fallos":[]}
+I/flutter ( 6666): 01:49 +1: (tearDownAll)
+I/flutter ( 6666): 01:49 +2: All tests passed!
+All tests passed.
